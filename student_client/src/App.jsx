@@ -5,6 +5,7 @@ import Index from "./Index";
 import Info from "./info";
 import Mantainance from "./Mantainance";
 import Result from "./Result";
+import TeacherAssignClassView from './views/TeacherAssignClassView';
 import ResultAnalysisDashboard from "./ResultAnalysisDashboard";
 import { systemSettingsApi } from "./services/studentApiService";
 import TopperFinder from "./TopperFinder";
@@ -58,6 +59,7 @@ function App() {
         <Route path="/student" element={<Info />} />
         <Route path="/result" element={<Result />} />
         <Route path="/teacher" element={<TeacherDirectoryView />} />
+        <Route path="/teacher/assign-class" element={<TeacherAssignClassView />} />
         <Route path="/teacher/:id" element={<TeacherProfileDetailView />} />
         <Route path="/topper-finder" element={<TopperFinder />} />
         <Route path="/result-analysis" element={<ResultAnalysisDashboard />} />

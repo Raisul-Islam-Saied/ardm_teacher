@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import InlinePhotoCropper from '../components/InlinePhotoCropper';
 import {
   CLASS_LIST_BN,
   generateStudentId,
@@ -35,7 +36,6 @@ import {
 } from '../models/studentModel';
 import { extractApiErrorMessage } from '../services/axiosClient';
 import { fetchDistricts, fetchDivisions, fetchUnions, fetchUpazilas } from '../services/bdAddressApi';
-import { processImageToSquare500 } from '../services/cloudinaryClient';
 import { studentApi } from '../services/studentApiService';
 import { Input } from './UIComponents';
 
@@ -56,9 +56,139 @@ const RX = {
   EN_PLACE: /^[A-Za-z\s.'-]{2,80}$/,
   BN_HOUSE: /^[\u0980-\u09FF0-9\s.,'-]{2,80}$/,
   EN_HOUSE: /^[A-Za-z0-9\s.,'-]{2,80}$/,
-  POST_OFFICE: /^[\u0980-\u09FFA-Za-z\s.'-]{2,60}$/,
+  POST_OFFICE: /^[A-Za-z][A-Za-z\s.'-]{1,59}$/,
   WARD: /^\d{1,2}$/
 };
+
+const HOUSE_SUGGESTIONS = [
+  { bn: 'আব্দুস ছমদ মেম্বার বাড়ি', en: 'Abdus Samad Member Bari' },
+  { bn: 'ইন্নাল আমিন তালুকদার বাড়ি', en: 'Innal Amin Talukder Bari' },
+  { bn: 'হায়দার আলী সিকদার বাড়ি', en: 'Haider Ali Sikder Bari' },
+  { bn: 'আলম ডাক্তারের বাড়ি', en: 'Alam Doctor Bari' },
+  { bn: 'হাজী বাড়ি', en: 'Haji Bari' },
+  { bn: 'হাজী অছি আহমদের বাড়ি', en: 'Haji Ochi Ahmed Bari' },
+  { bn: 'জমির আলী তালুকদার বাড়ি', en: 'Jamir Ali Talukder Bari' },
+  { bn: 'মাতব্বর বাড়ি', en: 'Matabbor Bari' },
+  { bn: 'মসজিদ টিলা', en: 'Masjid Tila' },
+  { bn: 'হাজী বদিউর রহমানের বাড়ি', en: 'Haji Badiur Rahman Bari' },
+  { bn: 'বেতাগী বিল', en: 'Betagi Bil' },
+  { bn: 'শেফায়েত উল্লাহ পাড়া', en: 'Shefayet Ullah Para' },
+  { bn: 'বদুনি বাপের বাড়ি', en: 'Boduni Baper Bari' },
+  { bn: 'হাশেমিয়া মঞ্জিল', en: 'Hashemia Manjil' },
+  { bn: 'বাচ্চুর বাপের বাড়ি', en: 'Bacchur Baper Bari' },
+  { bn: 'কবির আহমদ চেয়ারম্যানের বাড়ি', en: 'Kabir Ahmed Chairman Bari' },
+  { bn: 'নবী মাস্টারের বাড়ি', en: 'Nabi Master Bari' }
+];
+
+const MEDICAL_OPTIONS = [
+  'অ্যালার্জি',
+  'অ্যাজমা / শ্বাসকষ্ট',
+  'চোখের সমস্যা / চশমা',
+  'কানের সমস্যা',
+  'মাইগ্রেন / মাথাব্যথা',
+  'গ্যাস্ট্রিক',
+  'ত্বকের সমস্যা',
+  'রক্তস্বল্পতা',
+  'হৃদরোগ',
+  'ডায়াবেটিস',
+  'মৃগীরোগ',
+  'শারীরিক প্রতিবন্ধকতা'
+];
+
+const FATHER_OCCUPATIONS = [
+  // বাংলাদেশে সর্বাধিক প্রচলিত পেশাগুলো সবার আগে
+  'প্রবাসী',
+  'ব্যবসায়ী',
+  'কৃষক',
+  'বেসরকারি চাকরিজীবী',
+  'সরকারি চাকরিজীবী',
+  'দিনমজুর',
+  'ড্রাইভার / গাড়িচালক',
+  'ক্ষুদ্র ব্যবসায়ী / দোকানদার',
+  'শিক্ষক',
+  'মাদ্রাসা শিক্ষক',
+  'ইমাম',
+  'খতিব',
+  'মুয়াজ্জিন',
+  'হাফেজ / ক্বারী',
+  'রাজমিস্ত্রি',
+  'কাঠমিস্ত্রি',
+  'ইলেকট্রিশিয়ান',
+  'গার্মেন্টস কর্মী',
+  'সিএনজি / অটোরিকশা চালক',
+  'রিকশা / ভ্যান চালক',
+  'দর্জি / টেইলার্স',
+  'মুদি ব্যবসায়ী',
+  'কাঁচামাল / সবজি ব্যবসায়ী',
+  'মৎস্যজীবী / জেলে',
+  'মৎস্য ও পোল্ট্রি খামারি',
+  'গবাদিপশু খামারি',
+  'ফার্মেসি ব্যবসায়ী',
+  'ঠিকাদার',
+  'ব্যাংকার',
+  'এনজিও কর্মী',
+  'নিরাপত্তা প্রহরী',
+  'অফিস সহায়ক',
+  'ডাক্তার',
+  'পল্লী চিকিৎসক',
+  'হোমিও চিকিৎসক',
+  'নার্স / স্বাস্থ্যকর্মী',
+  'প্যাথলজিস্ট / টেকনোলজিস্ট',
+  'রংমিস্ত্রি',
+  'প্লাম্বার / স্যানিটারি মিস্ত্রি',
+  'মেকানিক / টেকনিশিয়ান',
+  'ওয়েল্ডার / গ্রিল মিস্ত্রি',
+  'সেলুন / নাপিত',
+  'কামার / স্বর্ণকার',
+  'বাস / ট্রাক ড্রাইভার',
+  'হেলপার / পরিবহন শ্রমিক',
+  'প্রকৌশলী / ইঞ্জিনিয়ার',
+  'আইনজীবী',
+  'সাংবাদিক',
+  'পুলিশ / আইনশৃঙ্খলা বাহিনী',
+  'সেনাবাহিনী / বিজিবি / আনসার',
+  'ফ্রিল্যান্সার / আইটি পেশাজীবী',
+  'জনপ্রতিনিধি',
+  'কলেজ / বিশ্ববিদ্যালয় শিক্ষক',
+  'কাজী / নিকাহ রেজিস্ট্রার',
+  'প্রবাসী - মধ্যপ্রাচ্য',
+  'প্রবাসী - ইউরোপ/আমেরিকা',
+  'প্রবাসী - মালয়েশিয়া/সিঙ্গাপুর',
+  'অবসরপ্রাপ্ত',
+  'বেকার / কর্মহীন',
+  'অসুস্থ / অক্ষম',
+  'মৃত',
+  'অন্যান্য'
+];
+
+const MOTHER_OCCUPATIONS = [
+  // বাংলাদেশে সর্বাধিক প্রচলিত পেশাগুলো সবার আগে
+  'গৃহিণী',
+  'শিক্ষিকা',
+  'মাদ্রাসা শিক্ষিকা',
+  'সরকারি চাকরিজীবী',
+  'বেসরকারি চাকরিজীবী',
+  'দর্জি / সেলাই কর্মী',
+  'গার্মেন্টস কর্মী',
+  'গৃহশিক্ষিকা',
+  'কুরআন শিক্ষিকা / আলেমা',
+  'নার্স',
+  'স্বাস্থ্যকর্মী / ধাত্রী',
+  'ডাক্তার',
+  'ব্যাংকার',
+  'এনজিও কর্মী',
+  'ক্ষুদ্র উদ্যোক্তা / ব্যবসায়ী',
+  'হস্তশিল্প / কুটির শিল্প',
+  'কলেজ / বিশ্ববিদ্যালয় শিক্ষিকা',
+  'আয়া / অফিস সহায়িকা',
+  'ফ্রিল্যান্সার',
+  'প্রবাসী',
+  'পোল্ট্রি / গবাদিপশু পালনকারী',
+  'অবসরপ্রাপ্ত',
+  'অসুস্থ / অক্ষম',
+  'মৃত',
+  'অন্যান্য'
+];
 
 const FAKE_NUM_PATTERNS = [
   /^(\d)\1+$/,
@@ -84,51 +214,6 @@ const getDefaultAcademicSession = () => {
   const now = new Date();
   return String(now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear());
 };
-
-// ছবির উপরের দুই কোণা (বাম ও ডান) সাদা কিনা যাচাই
-const checkTopCornersWhite = (dataUrl) =>
-  new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-
-        const patch = Math.max(8, Math.min(20, Math.floor(w * 0.04)));
-        const margin = 2;
-
-        const isCornerWhite = (startX, startY) => {
-          const { data } = ctx.getImageData(startX, startY, patch, patch);
-          let whiteCount = 0;
-          const total = patch * patch;
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const a = data[i + 3];
-            const spread = Math.max(r, g, b) - Math.min(r, g, b);
-            if (a > 240 && r >= 220 && g >= 220 && b >= 220 && spread <= 25) {
-              whiteCount++;
-            }
-          }
-          return whiteCount / total >= 0.75;
-        };
-
-        const leftOk = isCornerWhite(margin, margin);
-        const rightOk = isCornerWhite(Math.max(margin, w - patch - margin), margin);
-        resolve(leftOk && rightOk);
-      } catch {
-        resolve(false);
-      }
-    };
-    img.onerror = () => resolve(false);
-    img.src = dataUrl;
-  });
 
 const EMPTY_GEO = { divisions: [], districts: [], upazilas: [], unions: [] };
 const EMPTY_GEO_SEL = { division: '', district: '', upazila: '', union: '' };
@@ -292,7 +377,7 @@ const QrScannerModal = ({ isOpen, onClose, onDetected }) => {
                 type="text"
                 value={manualText}
                 onChange={(e) => setManualText(e.target.value)}
-                placeholder="যেমন: 2026140101 বা URL"
+                placeholder="যেমন: 2027090101 বা URL"
                 className="min-w-0 flex-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold outline-none focus:border-[#060D1F]"
               />
               <button
@@ -438,6 +523,104 @@ const LockedField = ({ stepNum, label, name, value, onChange, onBlur, disabled, 
 };
 
 // ==============================================
+// HOUSE NAME AUTOCOMPLETE INPUT (BN -> AUTO EN)
+// ==============================================
+const HouseAutocompleteField = ({
+  stepNum,
+  label,
+  name,
+  value,
+  disabled,
+  error,
+  placeholder,
+  onChange,
+  onSelectSuggestion,
+  onBlur
+}) => {
+  const [open, setOpen] = useState(false);
+  const isFilled = Boolean(collapse(value)) && !error;
+  const query = collapse(value).toLowerCase();
+
+  const matches = HOUSE_SUGGESTIONS.filter((h) => {
+    if (!query) return true;
+    return h.bn.toLowerCase().includes(query) || h.en.toLowerCase().includes(query);
+  });
+
+  return (
+    <div className="relative w-full">
+      <div className="flex items-center justify-between mb-1.5 ml-1">
+        <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+          {stepNum && (
+            <span
+              className={`w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center transition-colors ${
+                isFilled ? 'bg-emerald-500 text-white' : disabled ? 'bg-slate-200 text-slate-400' : 'bg-[#060D1F] text-[#D4A843]'
+              }`}
+            >
+              {isFilled ? <Check size={10} strokeWidth={3} /> : stepNum}
+            </span>
+          )}
+          {label}
+        </label>
+        {disabled && <Lock size={11} className="text-slate-300" />}
+      </div>
+
+      <input
+        name={name}
+        type="text"
+        autoComplete="off"
+        disabled={disabled}
+        placeholder={disabled ? 'আগের ধাপ পূরণ করুন' : placeholder}
+        value={value}
+        onFocus={() => !disabled && setOpen(true)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+        onBlur={() => {
+          setTimeout(() => setOpen(false), 160);
+          onBlur?.();
+        }}
+        className={`w-full px-4 py-3.5 rounded-2xl text-sm font-bold outline-none transition-all border ${
+          error
+            ? 'bg-red-50/60 border-red-400 text-red-900 focus:ring-2 focus:ring-red-200'
+            : disabled
+            ? 'bg-slate-100/80 border-slate-200/70 text-slate-400 cursor-not-allowed placeholder:text-slate-300'
+            : isFilled
+            ? 'bg-white border-emerald-300 text-slate-800 shadow-sm focus:ring-2 focus:ring-emerald-200'
+            : 'bg-white border-slate-200 text-slate-800 focus:border-[#060D1F] focus:ring-2 focus:ring-slate-900/10 placeholder:text-slate-300'
+        }`}
+      />
+
+      {open && !disabled && matches.length > 0 && (
+        <div className="absolute left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl z-40 divide-y divide-slate-100">
+          {matches.map((item) => (
+            <button
+              key={item.bn}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onSelectSuggestion(item);
+                setOpen(false);
+              }}
+              className="w-full px-4 py-2.5 text-left hover:bg-emerald-50 transition-colors flex flex-col"
+            >
+              <span className="text-xs font-black text-slate-800">{item.bn}</span>
+              <span className="text-[10px] font-semibold text-slate-400">{item.en}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error && (
+        <p className="text-red-500 text-[11px] font-bold mt-1 ml-1 flex items-center gap-1">
+          <AlertCircle size={12} /> {error}
+        </p>
+      )}
+    </div>
+  );
+};
+
+// ==============================================
 // PROGRESSIVE ADDRESS SECTION (Single-Column)
 // ==============================================
 const AddressCascadeBlock = ({
@@ -453,6 +636,7 @@ const AddressCascadeBlock = ({
   onPickGeo,
   onFieldChange,
   onFieldBlur,
+  onSelectHouseSuggestion,
   accent = 'emerald'
 }) => {
   const k = (f) => addrKey(prefix, f);
@@ -591,24 +775,24 @@ const AddressCascadeBlock = ({
 
       <LockedField
         stepNum={6}
-        label="ডাকঘর (Post Office)"
+        label="Post Office (English)"
         name={k('postOffice')}
         value={form[k('postOffice')]}
         disabled={!hasVillage}
-        placeholder="যেমন: সরফভাটা"
+        placeholder="e.g. Sarafbhata"
         error={errors[k('postOffice')]}
         onChange={(v) => onFieldChange(k('postOffice'), v)}
-        onBlur={() => onFieldBlur(k('postOffice'))}
+        onBlur={() => onFieldBlur(k('postOffice'), true)}
       />
       <LockedField
         stepNum={6}
-        label="পোস্ট কোড (Post Code)"
+        label="Post Code (English)"
         name={k('postCode')}
         inputMode="numeric"
         maxLength={4}
         value={form[k('postCode')]}
         disabled={!hasVillage}
-        placeholder="যেমন: 4360"
+        placeholder="e.g. 4360"
         error={errors[k('postCode')]}
         onChange={(v) => onFieldChange(k('postCode'), v)}
       />
@@ -626,15 +810,16 @@ const AddressCascadeBlock = ({
         onChange={(v) => onFieldChange(k('wardNo'), v)}
       />
 
-      <LockedField
+      <HouseAutocompleteField
         stepNum={8}
         label="বাড়ির নাম (বাংলা)"
         name={k('houseNameBn')}
         value={form[k('houseNameBn')]}
         disabled={!hasWard}
-        placeholder="যেমন: ছমদ মেম্বর বাড়ি"
+        placeholder="যেমন: ইন্নাল আমিন তালুকদার বাড়ি"
         error={errors[k('houseNameBn')]}
         onChange={(v) => onFieldChange(k('houseNameBn'), v)}
+        onSelectSuggestion={(item) => onSelectHouseSuggestion(prefix, item)}
         onBlur={() => onFieldBlur(k('houseNameBn'))}
       />
       <LockedField
@@ -643,7 +828,7 @@ const AddressCascadeBlock = ({
         name={k('houseNameEn')}
         value={form[k('houseNameEn')]}
         disabled={!hasWard}
-        placeholder="e.g. Chamad Member House"
+        placeholder="e.g. Innal Amin Talukder Bari"
         error={errors[k('houseNameEn')]}
         onChange={(v) => onFieldChange(k('houseNameEn'), v)}
         onBlur={() => onFieldBlur(k('houseNameEn'), true)}
@@ -713,7 +898,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
     unionEn: 'Sarafbhata',
     villageBn: 'মীরেরখীল',
     villageEn: 'Mirerkhil',
-    postOffice: 'সরফভাটা',
+    postOffice: 'Sarafbhata',
     postCode: '4360',
     wardNo: '',
     houseNameBn: '',
@@ -762,9 +947,16 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
 
   const [admissionMode, setAdmissionMode] = useState(initialDraft?.admissionMode || 'new'); // 'new' | 'old'
   const [form, setForm] = useState(() => (initialDraft?.form ? { ...defaultState, ...initialDraft.form } : defaultState));
+  const [isCustomMedical, setIsCustomMedical] = useState(() => {
+    const saved = collapse(initialDraft?.form?.medicalNote);
+    return Boolean(saved && !MEDICAL_OPTIONS.includes(saved));
+  });
   const [errors, setErrors] = useState({});
-  const [imgPreview, setImgPreview] = useState(() => initialDraft?.form?.imageUrl || null);
-  const [imgChecking, setImgChecking] = useState(false);
+  const [photoData, setPhotoData] = useState(() =>
+    initialDraft?.form?.imageUrl
+      ? { dataUrl: initialDraft.form.imageUrl, uploadedUrl: initialDraft.form.imageUrl }
+      : null
+  );
   const [saving, setSaving] = useState(false);
   const [migration, setMigration] = useState(() => initialDraft?.migration || null);
   const [legacyId, setLegacyId] = useState(() => initialDraft?.legacyId || '');
@@ -1003,11 +1195,12 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
       ...defaultState,
       classBn: allowedClasses.length === 1 ? allowedClasses[0] : (allowedClasses.includes(currentUser?.classBn) ? currentUser.classBn : '')
     });
+    setIsCustomMedical(false);
     goToStep(1, true);
     setAdmissionMode('new');
     setMigration(null);
     setLegacyId('');
-    setImgPreview(null);
+    setPhotoData(null);
     setGeoSel(EMPTY_GEO_SEL);
     setPermGeoSel(EMPTY_GEO_SEL);
     setErrors({});
@@ -1040,6 +1233,19 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
       const hasLG = Boolean(lg.name || lg.phone);
       const sibCode = initialData.FeeDetails?.siblingStudentCode || '';
       const feeCat = initialData.FeeDetails?.feeCategory || 'Regular';
+      const initMedical = collapse(initialData.MedicalNote || '');
+      const initRel = initialData.EmergencyRelationship || 'Father';
+      const initEmName =
+        initRel === 'Father'
+          ? (initialData.FatherNameBn || initialData.EmergencyContactName || '')
+          : initRel === 'Mother'
+          ? (initialData.MotherNameBn || initialData.EmergencyContactName || '')
+          : (initialData.EmergencyContactName || '');
+
+      const rawPo = collapse(initialData.PostOffice || '');
+      const initPostOffice = rawPo && RX.POST_OFFICE.test(rawPo) ? rawPo : 'Sarafbhata';
+
+      setIsCustomMedical(Boolean(initMedical && !MEDICAL_OPTIONS.includes(initMedical)));
 
       setForm({
         ...defaultState,
@@ -1059,7 +1265,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         dob: parseDate(initialData.DOB),
         brn: initialData.BRN || '',
         bloodGroup: initialData.BloodGroup || '',
-        medicalNote: initialData.MedicalNote || '',
+        medicalNote: initMedical,
 
         fatherNameBn: initialData.FatherNameBn || '',
         fatherNameEn: initialData.FatherNameEn || '',
@@ -1072,8 +1278,8 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         annualIncome: initialData.AnnualIncome ? String(initialData.AnnualIncome) : '',
         whatsappNumber: initialData.WhatsApp || '',
         emergencyNumber: initialData.EmergencyNo || '',
-        emergencyContactName: initialData.EmergencyContactName || initialData.FatherNameBn || '',
-        emergencyRelationship: initialData.EmergencyRelationship || 'Father',
+        emergencyContactName: initEmName,
+        emergencyRelationship: initRel,
         hasLocalGuardian: hasLG,
         localGuardianName: lg.name || '',
         localGuardianRelation: lg.relation || '',
@@ -1090,7 +1296,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         unionEn: initialData.UnionEn || 'Sarafbhata',
         villageBn: initialData.VillageBn || '',
         villageEn: initialData.VillageEn || '',
-        postOffice: initialData.PostOffice || 'সরফভাটা',
+        postOffice: initPostOffice,
         postCode: initialData.PostCode || '4360',
         wardNo: initialData.WardNo || '',
         houseNameBn: initialData.HouseNameBn || '',
@@ -1122,7 +1328,11 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
 
         imageUrl: initialData.ImageURL || ''
       });
-      setImgPreview(initialData.ImageURL || null);
+      setPhotoData(
+        initialData.ImageURL
+          ? { dataUrl: initialData.ImageURL, uploadedUrl: initialData.ImageURL }
+          : null
+      );
     }
   }, [initialData]);
 
@@ -1153,6 +1363,21 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
     }
   }, [form.classBn]);
 
+  // Emergency contact name auto-sync when Father or Mother is selected
+  useEffect(() => {
+    if (form.emergencyRelationship === 'Father') {
+      if (form.emergencyContactName !== form.fatherNameBn) {
+        setForm((p) => ({ ...p, emergencyContactName: p.fatherNameBn }));
+        setErrors((e) => ({ ...e, emergencyContactName: '' }));
+      }
+    } else if (form.emergencyRelationship === 'Mother') {
+      if (form.emergencyContactName !== form.motherNameBn) {
+        setForm((p) => ({ ...p, emergencyContactName: p.motherNameBn }));
+        setErrors((e) => ({ ...e, emergencyContactName: '' }));
+      }
+    }
+  }, [form.emergencyRelationship, form.fatherNameBn, form.motherNameBn]);
+
   // ---- Military-Grade Validation ----
   const fieldError = (f, v, all = form) => {
     const val = collapse(v);
@@ -1181,6 +1406,12 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         if (!val) return '';
         if (!RX.NID.test(val)) return 'NID অবশ্যই ১০, ১৩ অথবা ১৭ ডিজিটের হতে হবে';
         if (isFakeNumber(val)) return 'অবৈধ/ভুয়া NID নম্বর';
+        if (baseField === 'fatherNid' && collapse(all.motherNid) && val === collapse(all.motherNid)) {
+          return 'পিতা ও মাতার NID নম্বর একই হতে পারবে না';
+        }
+        if (baseField === 'motherNid' && collapse(all.fatherNid) && val === collapse(all.fatherNid)) {
+          return 'পিতা ও মাতার NID নম্বর একই হতে পারবে না';
+        }
         return '';
       case 'annualIncome':
         if (!val) return '';
@@ -1191,8 +1422,8 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         if (!RX.MOBILE.test(val)) return 'সঠিক বাংলাদেশি নম্বর দিন (013-019, ১১ ডিজিট)';
         if (isFakeNumber(val)) return 'ভুয়া বা অবৈধ মোবাইল নম্বর গ্রহণযোগ্য নয়';
 
-        // শুধুমাত্র নতুন স্টুডেন্টের ক্ষেত্রে দুটি নম্বর ভিন্ন হতে হবে (পুরনো স্টুডেন্ট হলে ছাড় পাবে)
-        const isOldStudent = Boolean(all.migratedFromSheet || all.isLegacy || all.studentCode || migration || admissionMode === 'old');
+        // শুধুমাত্র নতুন স্টুডেন্টের ক্ষেত্রে দুটি নম্বর ভিন্ন হতে হবে (আপডেট বা পুরনো স্টুডেন্ট হলে ছাড় পাবে)
+        const isOldStudent = Boolean(isUpdate || all.migratedFromSheet || all.isLegacy || all.studentCode || migration || admissionMode === 'old');
         if (
           !isOldStudent &&
           baseField === 'emergencyNumber' &&
@@ -1203,6 +1434,10 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         }
         return '';
       }
+      case 'emergencyContactName':
+        if (all.emergencyRelationship === 'Father' || all.emergencyRelationship === 'Mother') return '';
+        if (!val) return 'জরুরি যোগাযোগের ব্যক্তির নাম আবশ্যক';
+        return val.length >= 2 && val.length <= 60 ? '' : 'সঠিক নাম দিন (২-৬০ অক্ষর)';
       case 'localGuardianName':
         if (!all.hasLocalGuardian) return '';
         if (!val) return 'স্থানীয় অভিভাবকের নাম আবশ্যক';
@@ -1277,11 +1512,11 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         if (REPEATED_CHAR.test(val.toLowerCase())) return 'Invalid repeated characters';
         return RX.EN_PLACE.test(val) ? '' : 'English letters only (2-80 chars)';
       case 'postOffice':
-        if (!val) return 'ডাকঘরের নাম আবশ্যক';
-        return RX.POST_OFFICE.test(val) ? '' : 'সঠিক ডাকঘরের নাম দিন (২-৬০ অক্ষর)';
+        if (!val) return 'Post Office (English) আবশ্যক';
+        return RX.POST_OFFICE.test(val) ? '' : 'শুধু ইংরেজিতে ডাকঘরের নাম লিখুন (যেমন: Sarafbhata)';
       case 'postCode':
         if (!val) return '৪ ডিজিটের পোস্ট কোড আবশ্যক';
-        return RX.POST_CODE.test(val) ? '' : 'পোস্ট কোড ঠিক ৪ ডিজিটের হতে হবে';
+        return RX.POST_CODE.test(val) ? '' : 'পোস্ট কোড ঠিক ৪ ডিজিটের (ইংরেজি) হতে হবে';
       case 'wardNo': {
         if (!val) return 'ওয়ার্ড নম্বর আবশ্যক';
         const n = Number(val);
@@ -1344,6 +1579,30 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
     if (f === 'feeCategory' && v === 'Sibling Waiver') {
       next.hasSibling = true;
     }
+
+    // বাড়ির বাংলা নাম তালিকার সাথে হুবহু মিললে ইংরেজি নাম অটো বসে যাবে
+    if (f === 'houseNameBn' || f === 'permHouseNameBn') {
+      const matchedHouse = HOUSE_SUGGESTIONS.find((h) => collapse(h.bn) === collapse(v));
+      if (matchedHouse) {
+        const enField = f === 'permHouseNameBn' ? 'permHouseNameEn' : 'houseNameEn';
+        next[enField] = matchedHouse.en;
+      }
+    }
+
+    // Emergency relationship পরিবর্তন করলে পিতা/মাতার নাম অটো সেট ও লক
+    if (f === 'emergencyRelationship') {
+      if (v === 'Father') {
+        next.emergencyContactName = next.fatherNameBn;
+      } else if (v === 'Mother') {
+        next.emergencyContactName = next.motherNameBn;
+      } else if (
+        next.emergencyContactName === next.fatherNameBn ||
+        next.emergencyContactName === next.motherNameBn
+      ) {
+        next.emergencyContactName = '';
+      }
+    }
+
     setForm(next);
 
     const upd = { [f]: fieldError(f, v, next) };
@@ -1351,10 +1610,31 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
     if (f === 'whatsappNumber' && next.emergencyNumber) {
       upd.emergencyNumber = fieldError('emergencyNumber', next.emergencyNumber, next);
     }
+    if (f === 'fatherNid' && next.motherNid) upd.motherNid = fieldError('motherNid', next.motherNid, next);
+    if (f === 'motherNid' && next.fatherNid) upd.fatherNid = fieldError('fatherNid', next.fatherNid, next);
     if (f === 'classBn') upd.group = fieldError('group', next.group, next);
     if (f === 'status') upd.statusReason = fieldError('statusReason', next.statusReason, next);
     if (f === 'feeCategory') upd.siblingStudentCode = fieldError('siblingStudentCode', next.siblingStudentCode, next);
+    if (f === 'emergencyRelationship') upd.emergencyContactName = '';
+    if (f === 'houseNameBn' && next.houseNameEn !== form.houseNameEn) {
+      upd.houseNameEn = fieldError('houseNameEn', next.houseNameEn, next);
+    }
+    if (f === 'permHouseNameBn' && next.permHouseNameEn !== form.permHouseNameEn) {
+      upd.permHouseNameEn = fieldError('permHouseNameEn', next.permHouseNameEn, next);
+    }
     setErrors((prev) => ({ ...prev, ...upd }));
+  };
+
+  const handleSelectHouseSuggestion = (prefix, item) => {
+    const bnField = addrKey(prefix, 'houseNameBn');
+    const enField = addrKey(prefix, 'houseNameEn');
+    const next = { ...form, [bnField]: item.bn, [enField]: item.en };
+    setForm(next);
+    setErrors((prev) => ({
+      ...prev,
+      [bnField]: fieldError(bnField, item.bn, next),
+      [enField]: fieldError(enField, item.en, next)
+    }));
   };
 
   const handleNormalizeBlur = (field, titleCase = false) => {
@@ -1377,7 +1657,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
       const base = [
         'fatherNameBn', 'fatherNameEn', 'fatherNid',
         'motherNameBn', 'motherNameEn', 'motherNid',
-        'annualIncome', 'whatsappNumber', 'emergencyNumber'
+        'annualIncome', 'whatsappNumber', 'emergencyContactName', 'emergencyNumber'
       ];
       return form.hasLocalGuardian
         ? [...base, 'localGuardianName', 'localGuardianRelation', 'localGuardianNid', 'localGuardianPhone']
@@ -1473,29 +1753,14 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
     }
   };
 
-  // নতুন ছবি আপলোডেই শুধু উপরের দুই কোণা সাদা কিনা চেক হবে
-  const handleImage = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setImgChecking(true);
-    try {
-      const out = await processImageToSquare500(file, { squareTolerance: 20, quality: 0.85 });
-      const isWhiteBg = await checkTopCornersWhite(out.dataUrl);
-      if (!isWhiteBg) {
-        const msg = 'ছবির ব্যাকগ্রাউন্ড সাদা হতে হবে! উপরের দুই কোণা সাদা নয়।';
-        setErrors((p) => ({ ...p, imageUrl: msg }));
-        showToast(msg, 'error');
-        e.target.value = '';
-        return;
-      }
-      setImgPreview(out.dataUrl);
-      update('imageUrl', out.dataUrl);
+  // InlinePhotoCropper থেকে ক্রপ ও সাদা ব্যাকগ্রাউন্ড যাচাইকৃত ছবি গ্রহণ
+  const handlePhotoUpdate = (cropped) => {
+    setPhotoData(cropped);
+    if (cropped?.dataUrl) {
+      update('imageUrl', cropped.dataUrl);
       setErrors((p) => ({ ...p, imageUrl: '' }));
-    } catch (err) {
-      showToast(err.message, 'error');
-      e.target.value = '';
-    } finally {
-      setImgChecking(false);
+    } else {
+      update('imageUrl', '');
     }
   };
 
@@ -1513,9 +1778,12 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         return;
       }
       const f = legacyToFormState(res.autoFillData);
+      const rawPo = collapse(f.postOffice || '');
       const merged = {
         ...defaultState,
         ...f,
+        postOffice: rawPo && RX.POST_OFFICE.test(rawPo) ? rawPo : 'Sarafbhata',
+        postCode: f.postCode || '4360',
         sessionYear: getDefaultAcademicSession(),
         classBn: allowedClasses.includes(f.classBn)
           ? f.classBn
@@ -1523,7 +1791,8 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         sameAsPresent: true
       };
       setForm(merged);
-      setImgPreview(f.imageUrl || null);
+      setIsCustomMedical(Boolean(collapse(merged.medicalNote) && !MEDICAL_OPTIONS.includes(collapse(merged.medicalNote))));
+      setPhotoData(f.imageUrl ? { dataUrl: f.imageUrl, uploadedUrl: f.imageUrl } : null);
       setMigration({
         studentCode: res.autoFillData.studentCode,
         admissionDate: res.autoFillData.admissionDate,
@@ -1549,132 +1818,20 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
     return diff > 0 ? diff.toFixed(1) : null;
   })();
 
+  const isParentEmergency =
+    form.emergencyRelationship === 'Father' || form.emergencyRelationship === 'Mother';
+
+  const medicalSelectValue = isCustomMedical
+    ? 'অন্যান্য'
+    : MEDICAL_OPTIONS.includes(form.medicalNote)
+    ? form.medicalNote
+    : form.medicalNote
+    ? 'অন্যান্য'
+    : '';
+
   const currentMeta = STEPS_META[step - 1];
   const StepIcon = currentMeta.icon;
   const progressPercent = Math.round((step / TOTAL_STEPS) * 100);
-
-  const FATHER_OCCUPATIONS = [
-    // কৃষি ও মৎস্য
-    'কৃষক (Farmer)',
-    'মৎস্যজীবী / জেলে (Fisherman)',
-    'মৎস্য ও পোল্ট্রি খামারি (Fish & Poultry Farmer)',
-    'গবাদিপশু খামারি (Livestock Farmer)',
-
-    // ব্যবসা ও বাণিজ্য
-    'ব্যবসায়ী (Business)',
-    'ক্ষুদ্র ব্যবসায়ী / দোকানদার (Small Business / Shopkeeper)',
-    'কাঁচামাল / সবজি ব্যবসায়ী (Produce / Vegetable Trader)',
-    'মুদি ব্যবসায়ী (Grocery Shopkeeper)',
-    'ফার্মেসি ব্যবসায়ী (Pharmacy Business)',
-    'ঠিকাদার (Contractor)',
-
-    // প্রবাসী
-    'প্রবাসী (Expatriate)',
-    'প্রবাসী - মধ্যপ্রাচ্য (Expatriate - Middle East)',
-    'প্রবাসী - ইউরোপ/আমেরিকা (Expatriate - Europe/USA)',
-    'প্রবাসী - মালয়েশিয়া/সিঙ্গাপুর (Expatriate - Malaysia/Singapore)',
-
-    // চাকরি (সরকারি ও বেসরকারি)
-    'সরকারি চাকরিজীবী (Government Service)',
-    'বেসরকারি চাকরিজীবী (Private Service)',
-    'ব্যাংকার (Banker)',
-    'এনজিও কর্মী (NGO Worker)',
-    'গার্মেন্টস কর্মী (Garments Worker)',
-    'নিরাপত্তা প্রহরী (Security Guard)',
-    'অফিস সহায়ক (Office Support Staff)',
-
-    // শিক্ষা ও ধর্মীয় পেশা
-    'শিক্ষক (Teacher)',
-    'মাদ্রাসা শিক্ষক (Madrasah Teacher)',
-    'কলেজ / বিশ্ববিদ্যালয় শিক্ষক (College/University Teacher)',
-    'ইমাম (Imam)',
-    'খতিব (Khatib)',
-    'মুয়াজ্জিন (Muezzin)',
-    'হাফেজ / ক্বারী (Hafez / Qari)',
-    'কাজী / নিকাহ রেজিস্ট্রার (Kazi / Marriage Registrar)',
-
-    // চিকিৎসা ও স্বাস্থ্য
-    'ডাক্তার (Doctor)',
-    'পল্লী চিকিৎসক (Village Doctor)',
-    'হোমিও চিকিৎসক (Homeopathic Doctor)',
-    'নার্স / স্বাস্থ্যকর্মী (Nurse / Health Worker)',
-    'প্যাথলজিস্ট / টেকনোলজিস্ট (Medical Technologist)',
-
-    // কারিগরি, নির্মাণ ও শ্রমজীবী
-    'দিনমজুর (Day Laborer)',
-    'রাজমিস্ত্রি (Mason)',
-    'কাঠমিস্ত্রি (Carpenter)',
-    'রংমিস্ত্রি (Painter)',
-    'ইলেকট্রিশিয়ান (Electrician)',
-    'প্লাম্বার / স্যানিটারি মিস্ত্রি (Plumber)',
-    'মেকানিক / টেকনিশিয়ান (Mechanic / Technician)',
-    'ওয়েল্ডার / গ্রিল মিস্ত্রি (Welder)',
-    'দর্জি / টেইলার্স (Tailor)',
-    'সেলুন / নাপিত (Barber)',
-    'কামার / স্বর্ণকার (Blacksmith / Goldsmith)',
-
-    // পরিবহন
-    'ড্রাইভার / গাড়িচালক (Driver)',
-    'বাস / ট্রাক ড্রাইভার (Bus / Truck Driver)',
-    'সিএনজি / অটোরিকশা চালক (CNG / Auto Driver)',
-    'রিকশা / ভ্যান চালক (Rickshaw / Van Puller)',
-    'হেলপার / পরিবহন শ্রমিক (Transport Worker)',
-
-    // পেশাজীবী, আইন ও প্রশাসন
-    'প্রকৌশলী / ইঞ্জিনিয়ার (Engineer)',
-    'আইনজীবী (Lawyer)',
-    'সাংবাদিক (Journalist)',
-    'পুলিশ / আইনশৃঙ্খলা বাহিনী (Police / Law Enforcement)',
-    'সেনাবাহিনী / বিজিবি / আনসার (Army / BGB / Ansar)',
-    'ফ্রিল্যান্সার / আইটি পেশাজীবী (Freelancer / IT Professional)',
-    'জনপ্রতিনিধি (Public Representative)',
-
-    // অন্যান্য অবস্থা
-    'অবসরপ্রাপ্ত (Retired)',
-    'বেকার / কর্মহীন (Unemployed)',
-    'অসুস্থ / অক্ষম (Sick / Disabled)',
-    'মৃত (Late)',
-    'অন্যান্য (Other)'
-  ];
-
-  const MOTHER_OCCUPATIONS = [
-    // গৃহিণী ও পারিবারিক
-    'গৃহিণী (Housewife)',
-
-    // শিক্ষা ও ধর্মীয়
-    'শিক্ষিকা (Teacher)',
-    'মাদ্রাসা শিক্ষিকা (Madrasah Teacher)',
-    'কলেজ / বিশ্ববিদ্যালয় শিক্ষিকা (College/University Teacher)',
-    'গৃহশিক্ষিকা (Private Tutor)',
-    'কুরআন শিক্ষিকা / আলেমা (Quran Teacher / Alima)',
-
-    // চাকরি (সরকারি ও বেসরকারি)
-    'সরকারি চাকরিজীবী (Government Service)',
-    'বেসরকারি চাকরিজীবী (Private Service)',
-    'ব্যাংকার (Banker)',
-    'এনজিও কর্মী (NGO Worker)',
-    'গার্মেন্টস কর্মী (Garments Worker)',
-    'আয়া / অফিস সহায়িকা (Ayah / Office Attendant)',
-
-    // চিকিৎসা ও স্বাস্থ্য
-    'ডাক্তার (Doctor)',
-    'নার্স (Nurse)',
-    'স্বাস্থ্যকর্মী / ধাত্রী (Health Worker / Midwife)',
-
-    // স্বনির্ভর ও ব্যবসা
-    'দর্জি / সেলাই কর্মী (Tailor / Sewing Worker)',
-    'হস্তশিল্প / কুটির শিল্প (Handicrafts)',
-    'ক্ষুদ্র উদ্যোক্তা / ব্যবসায়ী (Entrepreneur / Business)',
-    'ফ্রিল্যান্সার (Freelancer)',
-    'প্রবাসী (Expatriate)',
-    'পোল্ট্রি / গবাদিপশু পালনকারী (Poultry / Livestock Rearing)',
-
-    // অন্যান্য অবস্থা
-    'অবসরপ্রাপ্ত (Retired)',
-    'অসুস্থ / অক্ষম (Sick / Disabled)',
-    'মৃত (Late)',
-    'অন্যান্য (Other)'
-  ];
 
   return (
     <div
@@ -1879,7 +2036,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                         maxLength={10}
                         value={legacyId}
                         onChange={(e) => setLegacyId(e.target.value.replace(/[^0-9]/g, ''))}
-                        placeholder="যেমন: 2026140101"
+                        placeholder="যেমন: 2027090101"
                         className="min-w-0 flex-1 px-3 py-2.5 bg-white/10 border border-white/15 focus:bg-white focus:text-slate-900 focus:border-[#D4A843] rounded-xl font-mono font-bold text-xs sm:text-sm text-white placeholder:text-slate-400 outline-none transition-all"
                       />
                       <button
@@ -1901,6 +2058,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               name="sessionYear"
               label="Session (অক্টোবর থেকে পরের বছর)"
               type="number"
+              placeholder="যেমন: 2027"
               val={form.sessionYear}
               set={(v) => update('sessionYear', v)}
               error={errors.sessionYear}
@@ -1918,6 +2076,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               <Input
                 name="studentNameBn"
                 label="শিক্ষার্থীর নাম (বাংলা)"
+                placeholder="যেমন: রায়সুল ইসলাম সাঈদ"
                 val={form.studentNameBn}
                 set={(v) => update('studentNameBn', v)}
                 error={errors.studentNameBn}
@@ -1928,6 +2087,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               <Input
                 name="studentNameEn"
                 label="Student Name (English)"
+                placeholder="e.g. Raisul Islam Saied"
                 val={form.studentNameEn}
                 set={(v) => update('studentNameEn', v)}
                 error={errors.studentNameEn}
@@ -1957,6 +2117,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               type="number"
               min="1"
               max="500"
+              placeholder="যেমন: 1"
               val={form.roll}
               set={(v) => update('roll', v)}
               error={errors.roll}
@@ -1979,17 +2140,24 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                   </select>
                   {errors.group && <p className="text-red-500 text-xs font-bold mt-1">{errors.group}</p>}
                 </div>
-                <Input name="fourthSubject" label="4th Subject (ঐচ্ছিক)" val={form.fourthSubject} set={(v) => update('fourthSubject', v)} error={errors.fourthSubject} />
-                <Input name="boardRegNo" label="Board Reg No (ঐচ্ছিক)" val={form.boardRegNo} set={(v) => update('boardRegNo', v)} error={errors.boardRegNo} />
+                <Input
+                  name="fourthSubject"
+                  label="4th Subject (ঐচ্ছিক)"
+                  placeholder="যেমন: কৃষি শিক্ষা / উচ্চতর গণিত"
+                  val={form.fourthSubject}
+                  set={(v) => update('fourthSubject', v)}
+                  error={errors.fourthSubject}
+                />
+                <Input
+                  name="boardRegNo"
+                  label="Board Reg No (ঐচ্ছিক)"
+                  placeholder="যেমন: 2115678901"
+                  val={form.boardRegNo}
+                  set={(v) => update('boardRegNo', v)}
+                  error={errors.boardRegNo}
+                />
               </>
             )}
-
-            <div className="mt-2 p-4 bg-gradient-to-r from-[#060D1F] to-slate-800 rounded-2xl text-white border border-[#D4A843]/30">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#D4A843] mb-1">
-                {migration ? 'Student ID (Preserved Legacy ID)' : 'Student ID (Auto Generated)'}
-              </p>
-              <p className="text-xl font-mono font-black tracking-widest">{form.studentId || '— — — — — — — — — —'}</p>
-            </div>
           </div>
         )}
 
@@ -2038,6 +2206,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               inputMode="numeric"
               maxLength={17}
               type="text"
+              placeholder="যেমন: 20091517086133639"
               val={form.brn}
               set={(v) => update('brn', v)}
               error={errors.brn}
@@ -2056,7 +2225,46 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               </select>
             </div>
 
-            <Input name="medicalNote" label="Medical Note (কোনো রোগ/অ্যালার্জি থাকলে · ঐচ্ছিক)" val={form.medicalNote} set={(v) => update('medicalNote', v)} error={errors.medicalNote} />
+            {/* Medical Note Dropdown + Custom "অন্যান্য" Input */}
+            <div className="space-y-2.5 pt-1 w-full">
+              <label className="text-[10px] font-bold text-gray-400 uppercase ml-1 block">
+                Medical Note (কোনো রোগ/অ্যালার্জি থাকলে · ঐচ্ছিক)
+              </label>
+              <select
+                name="medicalNoteSelect"
+                className="w-full p-4 bg-gray-50 rounded-xl font-bold outline-none border border-transparent focus:bg-white focus:ring-2 focus:ring-slate-900"
+                value={medicalSelectValue}
+                onChange={(e) => {
+                  const chosen = e.target.value;
+                  if (chosen === 'অন্যান্য') {
+                    setIsCustomMedical(true);
+                    if (MEDICAL_OPTIONS.includes(form.medicalNote)) {
+                      update('medicalNote', '');
+                    }
+                  } else {
+                    setIsCustomMedical(false);
+                    update('medicalNote', chosen);
+                  }
+                }}
+              >
+                <option value="">কোনো রোগ নেই (স্বাভাবিক)</option>
+                {MEDICAL_OPTIONS.map((cond) => (
+                  <option key={cond} value={cond}>{cond}</option>
+                ))}
+                <option value="অন্যান্য">অন্যান্য</option>
+              </select>
+
+              {medicalSelectValue === 'অন্যান্য' && (
+                <Input
+                  name="medicalNote"
+                  label="রোগ / অ্যালার্জির নাম লিখুন"
+                  placeholder="যেমন: অ্যালার্জি"
+                  val={form.medicalNote}
+                  set={(v) => update('medicalNote', v)}
+                  error={errors.medicalNote}
+                />
+              )}
+            </div>
           </div>
         )}
 
@@ -2064,16 +2272,39 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
         {step === 3 && (
           <div className="space-y-4 animate-in fade-in slide-in-from-right-6 duration-300">
             <div onBlur={() => handleNormalizeBlur('fatherNameBn', false)}>
-              <Input name="fatherNameBn" label="পিতার নাম (বাংলা)" val={form.fatherNameBn} set={(v) => update('fatherNameBn', v)} error={errors.fatherNameBn} />
+              <Input
+                name="fatherNameBn"
+                label="পিতার নাম (বাংলা)"
+                placeholder="যেমন: মোহাম্মদ ইব্রাহিম সিকদার"
+                val={form.fatherNameBn}
+                set={(v) => update('fatherNameBn', v)}
+                error={errors.fatherNameBn}
+              />
             </div>
             <div onBlur={() => handleNormalizeBlur('fatherNameEn', true)}>
-              <Input name="fatherNameEn" label="Father Name (English)" val={form.fatherNameEn} set={(v) => update('fatherNameEn', v)} error={errors.fatherNameEn} />
+              <Input
+                name="fatherNameEn"
+                label="Father Name (English)"
+                placeholder="e.g. Mohammad Ibrahim Sikder"
+                val={form.fatherNameEn}
+                set={(v) => update('fatherNameEn', v)}
+                error={errors.fatherNameEn}
+              />
             </div>
-            <Input name="fatherNid" label="পিতার NID (১০/১৩/১৭ ডিজিট · ঐচ্ছিক)" inputMode="numeric" maxLength={17} val={form.fatherNid} set={(v) => update('fatherNid', v)} error={errors.fatherNid} />
+            <Input
+              name="fatherNid"
+              label="পিতার NID (১০/১৩/১৭ ডিজিট · ঐচ্ছিক)"
+              inputMode="numeric"
+              maxLength={17}
+              placeholder="যেমন: 19991517086866716"
+              val={form.fatherNid}
+              set={(v) => update('fatherNid', v)}
+              error={errors.fatherNid}
+            />
             {/* পিতার পেশা */}
             <div className="relative pt-1 w-full">
               <label className="text-[10px] font-bold text-gray-400 uppercase ml-1 block">
-                পিতার পেশা (Father Occupation · ঐচ্ছিক)
+                পিতার পেশা (ঐচ্ছিক)
               </label>
               <select
                 name="fatherOccupation"
@@ -2094,16 +2325,39 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
             <div className="h-px bg-slate-100 my-2" />
 
             <div onBlur={() => handleNormalizeBlur('motherNameBn', false)}>
-              <Input name="motherNameBn" label="মাতার নাম (বাংলা)" val={form.motherNameBn} set={(v) => update('motherNameBn', v)} error={errors.motherNameBn} />
+              <Input
+                name="motherNameBn"
+                label="মাতার নাম (বাংলা)"
+                placeholder="যেমন: ডেজি আকতার"
+                val={form.motherNameBn}
+                set={(v) => update('motherNameBn', v)}
+                error={errors.motherNameBn}
+              />
             </div>
             <div onBlur={() => handleNormalizeBlur('motherNameEn', true)}>
-              <Input name="motherNameEn" label="Mother Name (English)" val={form.motherNameEn} set={(v) => update('motherNameEn', v)} error={errors.motherNameEn} />
+              <Input
+                name="motherNameEn"
+                label="Mother Name (English)"
+                placeholder="e.g. Dazi Akter"
+                val={form.motherNameEn}
+                set={(v) => update('motherNameEn', v)}
+                error={errors.motherNameEn}
+              />
             </div>
-            <Input name="motherNid" label="মাতার NID (১০/১৩/১৭ ডিজিট · ঐচ্ছিক)" inputMode="numeric" maxLength={17} val={form.motherNid} set={(v) => update('motherNid', v)} error={errors.motherNid} />
+            <Input
+              name="motherNid"
+              label="মাতার NID (১০/১৩/১৭ ডিজিট · ঐচ্ছিক)"
+              inputMode="numeric"
+              maxLength={17}
+              placeholder="যেমন: 19981517086866715"
+              val={form.motherNid}
+              set={(v) => update('motherNid', v)}
+              error={errors.motherNid}
+            />
             {/* মাতার পেশা */}
             <div className="relative pt-1 w-full">
               <label className="text-[10px] font-bold text-gray-400 uppercase ml-1 block">
-                মাতার পেশা (Mother Occupation · ঐচ্ছিক)
+                মাতার পেশা (ঐচ্ছিক)
               </label>
               <select
                 name="motherOccupation"
@@ -2121,16 +2375,34 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               </select>
             </div>
 
-            <Input name="annualIncome" label="পারিবারিক বার্ষিক আয় (টাকা · ঐচ্ছিক)" inputMode="numeric" val={form.annualIncome} set={(v) => update('annualIncome', v)} error={errors.annualIncome} />
+            <Input
+              name="annualIncome"
+              label="পারিবারিক বার্ষিক আয় (টাকা · ঐচ্ছিক)"
+              inputMode="numeric"
+              placeholder="যেমন: 50000"
+              val={form.annualIncome}
+              set={(v) => update('annualIncome', v)}
+              error={errors.annualIncome}
+            />
 
             <div className="h-px bg-slate-100 my-2" />
 
-            <Input name="whatsappNumber" label="Mobile / WhatsApp (১১ ডিজিট)" type="tel" inputMode="numeric" maxLength={11} val={form.whatsappNumber} set={(v) => update('whatsappNumber', v)} error={errors.whatsappNumber} />
+            <Input
+              name="whatsappNumber"
+              label="Mobile / WhatsApp (১১ ডিজিট)"
+              type="tel"
+              inputMode="numeric"
+              maxLength={11}
+              placeholder="যেমন: 01620904292"
+              val={form.whatsappNumber}
+              set={(v) => update('whatsappNumber', v)}
+              error={errors.whatsappNumber}
+            />
 
+            {/* Emergency Contact: Relationship Select FIRST -> Locked Name for Father/Mother -> Phone */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Emergency Contact (জরুরি যোগাযোগ)</p>
-              <Input name="emergencyNumber" label="Emergency Phone (১১ ডিজিট)" type="tel" inputMode="numeric" maxLength={11} val={form.emergencyNumber} set={(v) => update('emergencyNumber', v)} error={errors.emergencyNumber} />
-              <Input name="emergencyContactName" label="নাম (ফাঁকা রাখলে পিতার নাম হবে)" val={form.emergencyContactName} set={(v) => update('emergencyContactName', v)} error={errors.emergencyContactName} />
+
               <div className="relative pt-1 w-full">
                 <label className="text-[10px] font-bold text-gray-400 uppercase ml-1 block">সম্পর্ক (Relationship)</label>
                 <select
@@ -2139,13 +2411,57 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                   value={form.emergencyRelationship}
                   onChange={(e) => update('emergencyRelationship', e.target.value)}
                 >
-                  <option value="Father">Father</option>
-                  <option value="Mother">Mother</option>
-                  <option value="Brother">Brother</option>
-                  <option value="Uncle">Uncle</option>
-                  <option value="Guardian">Guardian</option>
+                  <option value="Father">পিতা (Father)</option>
+                  <option value="Mother">মাতা (Mother)</option>
+                  <option value="Brother">ভাই (Brother)</option>
+                  <option value="Uncle">চাচা / মামা (Uncle)</option>
+                  <option value="Guardian">অন্যান্য অভিভাবক (Guardian)</option>
                 </select>
               </div>
+
+              <div className="relative w-full">
+                <div className="flex items-center justify-between mb-1 ml-1">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase block">
+                    জরুরি যোগাযোগের ব্যক্তির নাম
+                  </label>
+                  {isParentEmergency && (
+                    <span className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
+                      <Lock size={10} /> অটো-সেট
+                    </span>
+                  )}
+                </div>
+                <input
+                  name="emergencyContactName"
+                  type="text"
+                  disabled={isParentEmergency}
+                  readOnly={isParentEmergency}
+                  placeholder={isParentEmergency ? 'উপরে পিতা/মাতার নাম লিখুন' : 'যেমন: মোঃ আবুল বশর'}
+                  value={form.emergencyContactName}
+                  onChange={(e) => update('emergencyContactName', e.target.value)}
+                  className={`w-full p-4 rounded-xl font-bold outline-none border transition-all ${
+                    errors.emergencyContactName
+                      ? 'bg-red-50 border-red-400 text-red-900'
+                      : isParentEmergency
+                      ? 'bg-slate-200/80 border-slate-200 text-slate-600 cursor-not-allowed'
+                      : 'bg-white border-slate-200 text-slate-800 focus:border-[#060D1F]'
+                  }`}
+                />
+                {errors.emergencyContactName && (
+                  <p className="text-red-500 text-xs font-bold mt-1">{errors.emergencyContactName}</p>
+                )}
+              </div>
+
+              <Input
+                name="emergencyNumber"
+                label="Emergency Phone (১১ ডিজিট)"
+                type="tel"
+                inputMode="numeric"
+                maxLength={11}
+                placeholder="যেমন: 01829732830"
+                val={form.emergencyNumber}
+                set={(v) => update('emergencyNumber', v)}
+                error={errors.emergencyNumber}
+              />
             </div>
 
             <label className="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
@@ -2163,10 +2479,43 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
 
             {form.hasLocalGuardian && (
               <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-3 animate-in fade-in duration-200">
-                <Input name="localGuardianName" label="স্থানীয় অভিভাবকের নাম" val={form.localGuardianName} set={(v) => update('localGuardianName', v)} error={errors.localGuardianName} />
-                <Input name="localGuardianRelation" label="সম্পর্ক (যেমন: চাচা/মামা)" val={form.localGuardianRelation} set={(v) => update('localGuardianRelation', v)} error={errors.localGuardianRelation} />
-                <Input name="localGuardianPhone" label="মোবাইল নম্বর (১১ ডিজিট)" type="tel" inputMode="numeric" maxLength={11} val={form.localGuardianPhone} set={(v) => update('localGuardianPhone', v)} error={errors.localGuardianPhone} />
-                <Input name="localGuardianNid" label="NID নম্বর (ঐচ্ছিক)" inputMode="numeric" maxLength={17} val={form.localGuardianNid} set={(v) => update('localGuardianNid', v)} error={errors.localGuardianNid} />
+                <Input
+                  name="localGuardianName"
+                  label="স্থানীয় অভিভাবকের নাম"
+                  placeholder="যেমন: মোঃ আবুল বশর"
+                  val={form.localGuardianName}
+                  set={(v) => update('localGuardianName', v)}
+                  error={errors.localGuardianName}
+                />
+                <Input
+                  name="localGuardianRelation"
+                  label="সম্পর্ক (যেমন: চাচা/মামা)"
+                  placeholder="যেমন: চাচা"
+                  val={form.localGuardianRelation}
+                  set={(v) => update('localGuardianRelation', v)}
+                  error={errors.localGuardianRelation}
+                />
+                <Input
+                  name="localGuardianPhone"
+                  label="মোবাইল নম্বর (১১ ডিজিট)"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={11}
+                  placeholder="যেমন: 01829732830"
+                  val={form.localGuardianPhone}
+                  set={(v) => update('localGuardianPhone', v)}
+                  error={errors.localGuardianPhone}
+                />
+                <Input
+                  name="localGuardianNid"
+                  label="NID নম্বর (ঐচ্ছিক)"
+                  inputMode="numeric"
+                  maxLength={17}
+                  placeholder="যেমন: 19991517086866716"
+                  val={form.localGuardianNid}
+                  set={(v) => update('localGuardianNid', v)}
+                  error={errors.localGuardianNid}
+                />
               </div>
             )}
           </div>
@@ -2188,6 +2537,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
               onPickGeo={pickPresentGeo}
               onFieldChange={update}
               onFieldBlur={handleNormalizeBlur}
+              onSelectHouseSuggestion={handleSelectHouseSuggestion}
               accent="emerald"
             />
 
@@ -2236,6 +2586,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                   onPickGeo={pickPermGeo}
                   onFieldChange={update}
                   onFieldBlur={handleNormalizeBlur}
+                  onSelectHouseSuggestion={handleSelectHouseSuggestion}
                   accent="indigo"
                 />
               </div>
@@ -2280,6 +2631,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                   label="ভাই/বোনের স্টুডেন্ট আইডি (১০ ডিজিট · বাধ্যতামূলক)"
                   inputMode="numeric"
                   maxLength={10}
+                  placeholder="যেমন: 2027090101"
                   val={form.siblingStudentCode}
                   set={(v) => update('siblingStudentCode', v)}
                   error={errors.siblingStudentCode}
@@ -2304,7 +2656,15 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                   <option value="Orphan">Orphan (এতিম)</option>
                 </select>
               </div>
-              <Input name="monthlyFee" label="Monthly Fee (মাসিক বেতন · টাকা)" inputMode="numeric" val={form.monthlyFee} set={(v) => update('monthlyFee', v)} error={errors.monthlyFee} />
+              <Input
+                name="monthlyFee"
+                label="Monthly Fee (মাসিক বেতন · টাকা)"
+                inputMode="numeric"
+                placeholder="যেমন: 0"
+                val={form.monthlyFee}
+                set={(v) => update('monthlyFee', v)}
+                error={errors.monthlyFee}
+              />
             </div>
 
             {isUpdate && isAdmin && (
@@ -2321,7 +2681,14 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                   <option value="Transferred">Transferred (TC)</option>
                 </select>
                 {form.status !== 'Active' && (
-                  <Input name="statusReason" label="স্ট্যাটাস পরিবর্তনের কারণ" val={form.statusReason} set={(v) => update('statusReason', v)} error={errors.statusReason} />
+                  <Input
+                    name="statusReason"
+                    label="স্ট্যাটাস পরিবর্তনের কারণ"
+                    placeholder="যেমন: টিসি নিয়ে অন্য প্রতিষ্ঠানে ভর্তি"
+                    val={form.statusReason}
+                    set={(v) => update('statusReason', v)}
+                    error={errors.statusReason}
+                  />
                 )}
               </div>
             )}
@@ -2330,44 +2697,16 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
 
         {/* ==================== STEP 6: STUDENT PHOTO & FINAL SUMMARY ==================== */}
         {step === 6 && (
-          <div className="flex flex-col items-center animate-in fade-in zoom-in duration-300 py-3 space-y-5">
-            <div
-              className={`relative w-52 h-52 bg-slate-100 rounded-full flex items-center justify-center border-[6px] shadow-2xl ring-2 overflow-hidden transition-all ${
-                errors.imageUrl ? 'border-red-500 ring-red-200' : 'border-white ring-slate-200'
-              }`}
-            >
-              {imgChecking ? (
-                <Loader2 size={40} className="animate-spin text-emerald-600" />
-              ) : imgPreview ? (
-                <img src={imgPreview} className="w-full h-full object-cover" alt="Preview" />
-              ) : (
-                <Camera size={48} className="text-slate-300" />
-              )}
-              <input
-                name="imageUrl"
-                type="file"
-                disabled={imgChecking}
-                onChange={handleImage}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-                accept="image/*"
+          <div className="animate-in fade-in zoom-in duration-300 py-2 space-y-5">
+            <div name="imageUrl" className="w-full">
+              <InlinePhotoCropper
+                photoData={photoData}
+                onUpdatePhoto={handlePhotoUpdate}
+                disabled={saving}
+                allowPhotoRemove={!isUpdate}
+                error={typeof errors.imageUrl === 'string' ? errors.imageUrl : ''}
               />
             </div>
-
-            {errors.imageUrl && (
-              <p className="text-red-500 text-xs font-bold text-center max-w-xs flex items-center justify-center gap-1.5">
-                <AlertCircle size={14} className="shrink-0" />
-                {typeof errors.imageUrl === 'string' && errors.imageUrl.length > 1 ? errors.imageUrl : 'ছবি আবশ্যক'}
-              </p>
-            )}
-
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-center w-full space-y-1">
-              <p className="text-xs font-black text-slate-700">ছবি আপলোড করতে উপরে ট্যাপ করুন</p>
-              <p className="text-[11px] font-semibold text-slate-400">
-                • ছবি অবশ্যই স্কয়ার (Square) হতে হবে <br />
-                • ব্যাকগ্রাউন্ড সম্পূর্ণ সাদা হতে হবে (উপরের দুই কোণা যাচাই করা হবে)
-              </p>
-            </div>
-
             {/* Official Summary Review Card before Final Submit */}
             <div className="w-full rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200/80">
@@ -2416,7 +2755,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={saving || imgChecking}
+            disabled={saving}
             className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white px-8 py-3.5 rounded-2xl font-black flex items-center gap-2 shadow-xl shadow-emerald-600/25 disabled:opacity-60 active:scale-95 transition-all"
           >
             {saving ? <Loader2 size={18} className="animate-spin" /> : <>Submit <Check size={18} /></>}

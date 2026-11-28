@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from "react-router-dom";
 import ResultTimer from './ResultTimer';
 import { getPortalSettings } from './config/systemConfig';
+import { systemSettingsApi } from './services/studentApiService';
 
 // ==============================================
 // 1. SHARED ERP SESSION READER (FROM '/')
@@ -784,7 +785,7 @@ useEffect(() => {
     fetch(`${ERP_API_BASE_URL}/auth/me`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
     })
-      .then(res => (res.ok ? res.json() : Promise.reject()))
+      .then(res => (res.ok ? res.json() : Promise.reject({ status: res.status })))
       .then(json => {
         const serverUser = json?.data?.teacher || json?.data?.user || json?.data;
         if (serverUser) {
@@ -796,11 +797,13 @@ useEffect(() => {
           setActiveTab((mapped?.role === 'Admin' || isClassEffective) ? 'dashboard' : 'search');
         }
       })
-      .catch(() => {
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
-        localStorage.removeItem(USER_STORAGE_KEY);
-        setCurrentUser(null);
-        setActiveTab('search');
+      .catch((error) => {
+        if (error?.status === 401 || error?.status === 403) {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+          localStorage.removeItem(USER_STORAGE_KEY);
+          setCurrentUser(null);
+          setActiveTab('search');
+        }
       });
 
     // সার্ভার থেকে সর্বশেষ রেজাল্ট পাবলিশ টাইম ও onlyAdminResults লোড

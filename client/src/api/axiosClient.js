@@ -73,7 +73,14 @@ axiosClient.interceptors.request.use(
 
 axiosClient.interceptors.response.use(
     (response) => response,
-    (error) => Promise.reject(error)
+    (error) => {
+        const status = error?.response?.status;
+        const url = String(error?.config?.url || '');
+        if (status === 401 && !url.includes('/auth/login')) {
+            clearAuthSessionStorage();
+        }
+        return Promise.reject(error);
+    }
 );
 
 let __authMeCache = null;

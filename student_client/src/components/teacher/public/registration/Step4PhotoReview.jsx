@@ -7,8 +7,7 @@
  * - Mandatory Official Attestation Checkbox with Military-Grade Validation
  */
 
-import { processImageToSquare500 } from '@api/cloudinaryClient';
-import { Badge, Button, FormInput } from '@components/ui';
+import { Badge, FormInput } from '@components/ui';
 import { DEGREE_LEVELS } from '@constants/app.constants';
 import { cn } from '@utils/cn';
 import {
@@ -21,22 +20,19 @@ import {
 import {
     AlertCircle,
     Camera,
-    CheckCircle2,
     Edit3,
     Eye,
     EyeOff,
     FileCheck2,
     GraduationCap,
-    Image as ImageIcon,
     Lock,
     MapPin,
     ShieldCheck,
     Sparkles,
-    Trash2,
-    UploadCloud,
     User
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import InlinePhotoCropper from '../../../InlinePhotoCropper';
 
 /**
  * পুরো Step 4 (ছবি, পাসওয়ার্ড ও শপথনামা) যাচাই করার এক্সপোর্টেড ফাংশন
@@ -77,66 +73,9 @@ export default function Step4PhotoReview({
     stepErrors = {},
     submittingState = { isSubmitting: false, stageText: '', uploadPercent: 0 }
 }) {
-    const fileInputRef = useRef(null);
-    const [isDragging, setIsDragging] = useState(false);
-    const [photoProcessing, setPhotoProcessing] = useState(false);
-    const [localPhotoError, setLocalPhotoError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
     const isSubmitting = Boolean(submittingState?.isSubmitting);
-
-    // ছবি সিলেক্ট বা ড্রপ করলে ৫০০×৫০০ স্কয়ারে প্রসেস করা
-    const handleProcessSelectedFile = async (file) => {
-        if (!file || isSubmitting) return;
-        setPhotoProcessing(true);
-        setLocalPhotoError('');
-
-        try {
-            const processed = await processImageToSquare500(file, {
-                targetSize: 500,
-                quality: 0.92,
-                enforceStrictSquareInput: false
-            });
-            onUpdatePhoto(processed);
-        } catch (err) {
-            setLocalPhotoError(err.message || 'ছবি প্রসেস করতে সমস্যা হয়েছে।');
-        } finally {
-            setPhotoProcessing(false);
-        }
-    };
-
-    const handleFileInputChange = (e) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            handleProcessSelectedFile(file);
-        }
-        e.target.value = '';
-    };
-
-    const handleDragOver = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!isSubmitting) setIsDragging(true);
-    };
-
-    const handleDragLeave = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(false);
-    };
-
-    const handleDrop = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(false);
-        if (isSubmitting) return;
-        const file = e.dataTransfer?.files?.[0];
-        if (file) {
-            handleProcessSelectedFile(file);
-        }
-    };
-
-    const activePhotoError = localPhotoError || stepErrors.photo || '';
     const qualifications = Array.isArray(formData.academicQualifications)
         ? formData.academicQualifications
         : [];
@@ -147,147 +86,28 @@ export default function Step4PhotoReview({
         <div className="space-y-8 animate-fade-up">
 
             {/* =================================================================
-                SECTION 1: 500x500 SQUARE PHOTOGRAPH STUDIO
+                SECTION 1: INLINE PHOTO CROPPER (500x500 SQUARE · WHITE BG)
                ================================================================= */}
             <section>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-ink-faint">
                     <div className="flex items-center gap-2">
                         <Camera className="w-4 h-4 text-emerald" />
                         <h3 className="font-bengali text-sm font-bold text-emerald-deep">
-                            ১. শিক্ষকের অফিশিয়াল ছবি আপলোড (অটো ৫০০×৫০০ পিক্সেল বর্গাকার ইঞ্জিন)
+                            ১. শিক্ষকের ছবি (ক্রপ ও সাদা ব্যাকগ্রাউন্ড যাচাই)
                         </h3>
                     </div>
                     <Badge variant="gold" size="sm" mono>
-                        500 × 500 px Square
+                        500 × 500 px
                     </Badge>
                 </div>
 
-                <div
-                    onDragOver={handleDragOver}
-                    onDragLeave={handleDragLeave}
-                    onDrop={handleDrop}
-                    className={cn(
-                        'p-5 sm:p-6 rounded-2xl border-2 border-dashed transition-all duration-200 bg-paper',
-                        isDragging
-                            ? 'border-gold bg-gold-subtle/30 scale-[1.01]'
-                            : activePhotoError
-                                ? 'border-danger bg-danger-bg/20'
-                                : photoData?.dataUrl
-                                    ? 'border-emerald/40 bg-emerald-subtle/20'
-                                    : 'border-ink-faint hover:border-gold'
-                    )}
-                >
-                    <div className="flex flex-col sm:flex-row items-center gap-6">
-                        {/* ৫০০×৫০০ স্কয়ার ফটো প্রিভিউ ফ্রেম */}
-                        <div className="relative group shrink-0">
-                            <div
-                                className={cn(
-                                    'w-36 h-36 sm:w-40 sm:h-40 rounded-2xl border-2 overflow-hidden flex flex-col items-center justify-center bg-paper-deep shadow-card transition-all',
-                                    photoData?.dataUrl ? 'border-gold' : 'border-ink-faint'
-                                )}
-                            >
-                                {photoData?.dataUrl ? (
-                                    <img
-                                        src={photoData.dataUrl}
-                                        alt="Teacher 500x500 Preview"
-                                        className="w-full h-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="text-center p-3">
-                                        <ImageIcon className="w-10 h-10 mx-auto text-ink-muted opacity-45 mb-1.5" />
-                                        <span className="font-mono text-[10px] text-ink-muted block">
-                                            500 × 500 px
-                                        </span>
-                                        <span className="font-bengali text-[11px] text-ink-soft">
-                                            ছবি নেই
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-
-                            {photoData?.dataUrl && (
-                                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-emerald-deep text-gold-soft font-mono text-[10px] font-bold border border-gold/40 shadow-sm whitespace-nowrap">
-                                    500×500 READY
-                                </span>
-                            )}
-                        </div>
-
-                        {/* আপলোড কন্ট্রোল ও নির্দেশনা */}
-                        <div className="flex-1 text-center sm:text-left">
-                            <h4 className="font-bengali text-base font-bold text-emerald-deep">
-                                {photoData?.dataUrl
-                                    ? 'মাশাআল্লাহ! আপনার ছবিটি ৫০০×৫০০ বর্গাকারে প্রস্তুত হয়েছে'
-                                    : 'স্পষ্ট পাসপোর্ট বা স্কয়ার সাইজের রঙিন ছবি নির্বাচন করুন'}
-                            </h4>
-
-                            <p className="font-bengali text-xs text-ink-soft mt-1 leading-relaxed">
-                                যেকোনো মাপের ছবি দিলেই সিস্টেম স্বয়ংক্রিয়ভাবে মাঝখান থেকে কেটে নিখুঁত{' '}
-                                <b className="font-mono text-emerald-deep">500×500px Square JPEG</b> বানিয়ে নেবে। এই ছবিটি আপনার ডিজিটাল আইডি কার্ড ও প্রোফাইলে ব্যবহৃত হবে।
-                            </p>
-
-                            {/* মেটাডেটা ব্যাজ */}
-                            {photoData?.dataUrl && (
-                                <div className="mt-3 p-2.5 rounded-xl bg-success-bg border border-success-border inline-flex flex-wrap items-center gap-3 text-xs font-bengali text-emerald-deep">
-                                    <span className="flex items-center gap-1 font-bold text-success">
-                                        <CheckCircle2 className="w-4 h-4" />
-                                        অটো-স্কয়ার সম্পন্ন
-                                    </span>
-                                    <span className="font-mono text-[11px] text-ink-soft">
-                                        Original: {photoData.originalWidth}×{photoData.originalHeight}px ➔{' '}
-                                        <b className="text-emerald-deep">500×500px</b> ({toBengaliDigits(photoData.sizeKB)} KB)
-                                    </span>
-                                </div>
-                            )}
-
-                            {/* বাটন বার */}
-                            <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    onChange={handleFileInputChange}
-                                    disabled={isSubmitting}
-                                    className="hidden"
-                                />
-
-                                <Button
-                                    variant="emerald"
-                                    size="sm"
-                                    leftIcon={UploadCloud}
-                                    disabled={isSubmitting}
-                                    isLoading={photoProcessing}
-                                    loadingText="প্রসেস হচ্ছে..."
-                                    onClick={() => fileInputRef.current?.click()}
-                                >
-                                    <span className="font-bengali">
-                                        {photoData?.dataUrl ? 'অন্য ছবি পরিবর্তন করুন' : 'ছবি নির্বাচন করুন (JPG / PNG)'}
-                                    </span>
-                                </Button>
-
-                                {photoData?.dataUrl && allowPhotoRemove && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        leftIcon={Trash2}
-                                        disabled={isSubmitting}
-                                        onClick={() => onUpdatePhoto(null)}
-                                        className="text-danger hover:bg-danger-bg"
-                                    >
-                                        <span className="font-bengali">ছবি মুছে ফেলুন</span>
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* ছবি এরর মেসেজ */}
-                    {activePhotoError && (
-                        <p className="mt-3 pt-3 border-t border-danger/20 text-xs text-danger font-bengali font-semibold flex items-center gap-1.5 animate-shake">
-                            <AlertCircle className="w-4 h-4 shrink-0" />
-                            <span>{activePhotoError}</span>
-                        </p>
-                    )}
-                </div>
+                <InlinePhotoCropper
+                    photoData={photoData}
+                    onUpdatePhoto={onUpdatePhoto}
+                    disabled={isSubmitting}
+                    allowPhotoRemove={allowPhotoRemove}
+                    error={stepErrors.photo || ''}
+                />
             </section>
 
             {!photoOnly && (

@@ -1,5 +1,6 @@
 import {
     Award,
+  BookOpen,
   Briefcase,
   Check,
   CheckSquare,
@@ -327,6 +328,16 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
 
             {isAdmin && (
               <>
+                <button
+                  type="button"
+                  onClick={() => navigate('/teacher/assign-class')}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-black transition"
+                  title="শ্রেণি শিক্ষক অ্যাসাইন করুন"
+                >
+                  <BookOpen size={14} />
+                  <span className="hidden sm:inline">এসাইন ক্লাস</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleRecalculateRanks}

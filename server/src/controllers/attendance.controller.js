@@ -6,6 +6,8 @@ const SpecialDate = require('../models/SpecialDate');
 const Teacher = require('../models/Teacher');
 const SystemSettings = require('../models/SystemSettings');
 const Salary = require('../models/Salary');
+const Student = require('../models/Student');
+const StudentAttendance = require('../models/StudentAttendance');
 const {
     processBiometricPunch,
     parseAndSyncRawZKTecoLogs,
@@ -20,6 +22,12 @@ const {
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const {
+    getDayState,
+    evaluateStudentPunch,
+    reconcileStudentDay,
+    syncClassWorkingDayForDate
+} = require('../services/studentAttendance.service');
 
 // ১. স্পেশাল ইন-টাইম সেট করা
 const setSpecialDateConfig = asyncHandler(async (req, res) => {
@@ -206,8 +214,80 @@ const zkTecoHandshake = (req, res) => {
 const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
     const rawBody = typeof req.body === 'string' ? req.body : '';
     const syncResult = await parseAndSyncRawZKTecoLogs(rawBody, 'ZKTeco_Device');
+    let studentSynced = 0;
+
+    for (const line of rawBody.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)) {
+        const dateTimeMatch = line.match(/(20\d{2}[/-]\d{1,2}[/-]\d{1,2})[ T,]+(\d{1,2}:\d{2}(?::\d{2})?)/);
+        if (!dateTimeMatch) continue;
+
+        const parts = line.split(/[\t,; ]+/).filter(Boolean);
+        const deviceId = parts.find((part) => /^\d+$/.test(part) && Number(part) < 100000);
+        if (!deviceId) continue;
+
+        const isoDate = dateTimeMatch[1].replace(/\//g, '-').split('-')
+            .map((part, index) => index === 0 ? part : String(part).padStart(2, '0'))
+            .join('-');
+        const timeParts = dateTimeMatch[2].split(':');
+        const punchMoment = moment.tz(
+            `${isoDate} ${String(timeParts[0]).padStart(2, '0')}:${String(timeParts[1]).padStart(2, '0')}`,
+            'YYYY-MM-DD HH:mm',
+            'Asia/Dhaka',
+            true
+        );
+        if (!punchMoment.isValid()) continue;
+
+        const student = await Student.findOne({
+            status: 'Active',
+            isActive: true,
+            $or: [
+                { studentCode: String(deviceId) },
+                { biometricDeviceId: Number(deviceId) }
+            ]
+        }).lean();
+        if (!student) continue;
+
+        const dayState = await getDayState(punchMoment.format('YYYY-MM-DD'));
+        if (dayState.isHoliday) continue;
+        const evaluation = evaluateStudentPunch(punchMoment, dayState.policy);
+        const date = punchMoment.format('YYYY-MM-DD');
+        const existing = await StudentAttendance.findOne({ studentId: student._id, date }).lean();
+        if (existing?.isManuallyEdited) continue;
+        if (existing?.status === 'Present' && evaluation.status === 'Absent') continue;
+        const punchTimeToSave = existing?.status === 'Present' && evaluation.status === 'Present'
+            ? (existing.punchTime
+                ? (moment(existing.punchTime).isBefore(punchMoment) ? existing.punchTime : punchMoment.toDate())
+                : punchMoment.toDate())
+            : punchMoment.toDate();
+
+        await StudentAttendance.findOneAndUpdate(
+            { studentId: student._id, date: punchMoment.format('YYYY-MM-DD') },
+            {
+                $set: {
+                    studentId: student._id,
+                    studentCode: student.studentCode,
+                    classBn: student.classBn || '',
+                    biometricDeviceId: student.biometricDeviceId || Number(deviceId),
+                    date,
+                    punchTime: punchTimeToSave,
+                    appliedInTime: dayState.policy.defaultInTime,
+                    absentAfterTime: dayState.policy.absentAfterTime,
+                    status: evaluation.status,
+                    source: 'ZKTeco_Device',
+                    isManuallyEdited: false,
+                    isAutoMarked: false,
+                    lastImportedAt: new Date(),
+                    remarks: evaluation.remarks
+                }
+            },
+            { upsert: true, new: true, runValidators: true }
+        );
+        await syncClassWorkingDayForDate(date, student.classBn, null);
+        await reconcileStudentDay({ date });
+        studentSynced++;
+    }
+
     res.set('Content-Type', 'text/plain');
-    return res.status(200).send(`OK: ${syncResult.newlySyncedPunches}`);
+    return res.status(200).send(`OK: ${syncResult.newlySyncedPunches},STUDENT:${studentSynced}`);
 });
 
 // ৪. পেনড্রাইভে এক্সপোর্ট করা ফাইল (.dat / .txt / .csv) অথবা টেক্সট ফ্রন্টএন্ড থেকে আপলোড করার API
