@@ -68,6 +68,7 @@ export const erpService = {
                 absentPenaltyDays: Number(policyPayload.unexcusedAbsentDeductionDays),
                 monthlyPaidLeaveQuota: Number(policyPayload.defaultMonthlyFreeQuota)
             },
+            studentAttendancePolicy: policyPayload.studentAttendancePolicy || undefined,
             payrollPolicy: {
                 useExactCalendarDays: Boolean(policyPayload.useExactCalendarDays),
                 daysInSalaryMonth: Number(policyPayload.salaryMonthDivisor)

@@ -23,17 +23,79 @@ const {
     overrideAttendanceValidationRules
 } = require('../validators/attendance.validator');
 const { ROLES } = require('../constants/system.constants');
+const {
+    getStudentDailyAttendance,
+    overrideStudentAttendance,
+    saveBulkStudentAttendance,
+    recordStudentPunch,
+    uploadStudentUsbAttendance,
+    reconcileStudentAttendance,
+    setStudentClassWorkingDay,
+    getStudentAttendanceRangeReport,
+    getStudentMonthlyAttendance
+} = require('../controllers/studentAttendance.controller');
 
 // পেনড্রাইভের .dat / .txt ফাইল রিড করার জন্য মেমোরি স্টোরেজ
 const usbUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 router.post('/punch', manualPunchValidationRules, validateRequest, recordPunch);
+const studentPunchAuth = (req, res, next) => {
+    const configuredSecret = process.env.BIOMETRIC_DEVICE_SECRET || process.env.ADMS_SECRET;
+    const providedSecret = req.get('x-device-secret');
+    if (configuredSecret && providedSecret && providedSecret === configuredSecret) return next();
+    return protect(req, res, () =>
+        restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, next)
+    );
+};
+router.post('/student-punch', studentPunchAuth, recordStudentPunch);
 
 router.use(protect);
 router.get('/daily', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getDailyAttendance);
 router.get('/bulk', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getBulkAttendanceForDate);
 router.put('/bulk', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), saveBulkAttendanceForDate);
 router.get('/my-summary', getTeacherMonthlySummary);
+
+router.get(
+    '/students/daily',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER),
+    getStudentDailyAttendance
+);
+router.get(
+    '/students/monthly',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER),
+    getStudentMonthlyAttendance
+);
+router.get(
+    '/students/report',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER),
+    getStudentAttendanceRangeReport
+);
+router.put(
+    '/students/class-working-day',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER),
+    setStudentClassWorkingDay
+);
+router.put(
+    '/students/override',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER),
+    overrideStudentAttendance
+);
+router.put(
+    '/students/bulk',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER),
+    saveBulkStudentAttendance
+);
+router.post(
+    '/students/upload-usb',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+    usbUpload.single('file'),
+    uploadStudentUsbAttendance
+);
+router.post(
+    '/students/reconcile',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+    reconcileStudentAttendance
+);
 
 // পেনড্রাইভে এক্সপোর্ট করা ফাইল (.dat/.txt) ফ্রন্টএন্ড থেকে আপলোড করার রাউট
 router.post(

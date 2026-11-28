@@ -9,6 +9,8 @@ const Salary = require('../models/Salary');
 const SalaryHistory = require('../models/SalaryHistory');
 const LeaveRequest = require('../models/LeaveRequest');
 const SpecialDate = require('../models/SpecialDate');
+const StudentAttendance = require('../models/StudentAttendance');
+const StudentClassWorkingDay = require('../models/StudentClassWorkingDay');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
@@ -29,6 +31,14 @@ const getPublicPortalSettings = asyncHandler(async (req, res) => {
             madrasahNameBng: settings.madrasahNameBng,
             madrasahNameEng: settings.madrasahNameEng,
             addressBng: settings.addressBng,
+            studentAttendancePolicy: {
+                defaultInTime: settings.studentAttendancePolicy?.defaultInTime || '08:00',
+                absentAfterTime: settings.studentAttendancePolicy?.absentAfterTime || '09:00',
+                weekendDays: settings.studentAttendancePolicy?.weekendDays || [5],
+                autoAbsentEnabled: settings.studentAttendancePolicy?.autoAbsentEnabled ?? true,
+                defaultWorkingDayMinimumPresent: settings.studentAttendancePolicy?.defaultWorkingDayMinimumPresent || 3,
+                classWorkingDayMinimumPresent: settings.studentAttendancePolicy?.classWorkingDayMinimumPresent || {}
+            },
             studentPortal: {
                 onlyAdminResults: sp.onlyAdminResults ?? true,
                 maintenanceMode: sp.maintenanceMode ?? false,
@@ -80,6 +90,10 @@ const updateSystemSettings = asyncHandler(async (req, res) => {
                 attendancePolicy: {
                     ...current.attendancePolicy,
                     ...(req.body.attendancePolicy || {})
+                },
+                studentAttendancePolicy: {
+                    ...current.studentAttendancePolicy,
+                    ...(req.body.studentAttendancePolicy || {})
                 },
                 payrollPolicy: {
                     ...current.payrollPolicy,
@@ -366,6 +380,8 @@ const exportFullDatabaseBackup = asyncHandler(async (req, res) => {
         students,
         attendances,
         specialDates,
+        studentAttendances,
+        studentClassWorkingDays,
         leaveRequests,
         salaries,
         salaryHistories,
@@ -376,6 +392,8 @@ const exportFullDatabaseBackup = asyncHandler(async (req, res) => {
         Student.find().lean(),
         Attendance.find().lean(),
         SpecialDate.find().lean(),
+        StudentAttendance.find().lean(),
+        StudentClassWorkingDay.find().lean(),
         LeaveRequest.find().lean(),
         Salary.find().lean(),
         SalaryHistory.find().lean(),

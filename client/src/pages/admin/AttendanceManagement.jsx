@@ -89,6 +89,9 @@ export default function AttendanceManagement() {
 
     const todayIso = useMemo(() => moment.tz('Asia/Dhaka').format('YYYY-MM-DD'), []);
     const [selectedDate, setSelectedDate] = useState(todayIso);
+    const [printMonth, setPrintMonth] = useState(moment.tz('Asia/Dhaka').month() + 1);
+    const [printYear, setPrintYear] = useState(moment.tz('Asia/Dhaka').year());
+    const [isPrintingMonthlySheet, setIsPrintingMonthlySheet] = useState(false);
     const [rows, setRows] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
@@ -323,6 +326,204 @@ export default function AttendanceManagement() {
         }
     };
 
+    const handlePrintMonthlyTeacherAttendance = async () => {
+        setIsPrintingMonthlySheet(true);
+        try {
+            const monthStart = moment.tz(`${printYear}-${String(printMonth).padStart(2, '0')}-01`, 'Asia/Dhaka');
+            if (!monthStart.isValid()) {
+                throw new Error('সঠিক মাস ও বছর নির্বাচন করুন।');
+            }
+
+            const daysInMonth = monthStart.daysInMonth();
+            const dates = Array.from({ length: daysInMonth }, (_, index) =>
+                monthStart.clone().date(index + 1).format('YYYY-MM-DD')
+            );
+
+            const [teacherRes, dailyResponses] = await Promise.all([
+                axiosClient.get('/teachers'),
+                Promise.all(dates.map((date) =>
+                    axiosClient.get('/attendance/daily', { params: { date } })
+                        .then((response) => ({ date, data: response?.data?.data }))
+                        .catch(() => ({ date, data: null }))
+                ))
+            ]);
+
+            const teachers = teacherRes?.data?.data?.teachers || teacherRes?.data?.data || [];
+            const recordsByDate = new Map(dailyResponses.map(({ date, data }) => [date, data]));
+            const teacherMap = new Map(
+                (Array.isArray(teachers) ? teachers : []).map((teacher) => [String(teacher._id), teacher])
+            );
+
+            const allTeacherIds = new Map();
+            dates.forEach((date) => {
+                const records = recordsByDate.get(date)?.records || [];
+                records.forEach((record) => {
+                    const id = String(record.teacherId || record.teacher?._id || '');
+                    if (id) allTeacherIds.set(id, record.teacher || teacherMap.get(id));
+                });
+            });
+
+            const teacherList = allTeacherIds.size > 0
+                ? Array.from(allTeacherIds.entries()).map(([id, teacher]) => ({ id, teacher }))
+                : (Array.isArray(teachers) ? teachers : []).map((teacher) => ({ id: String(teacher._id), teacher }));
+
+            const statusCode = (status) => {
+                if (['Present', 'Holiday_Duty', 'Holiday Duty', 'Excused_Late', 'Late (Excused)', 'Official_Duty', 'Official Duty'].includes(status)) return 'PR';
+                if (status === 'Late') return 'LA';
+                if (['Absent', 'Unexcused_Absent'].includes(status)) return 'AB';
+                if (['Leave', 'Approved_Sick_Leave', 'Approved_Casual_Leave'].includes(status)) return 'LE';
+                if (status === 'Holiday' || status === 'বন্ধ (Holiday)') return 'HO';
+                return '-';
+            };
+
+            const statusClass = (code) => ({
+                PR: 'pr',
+                AB: 'ab',
+                LA: 'la',
+                LE: 'le',
+                HO: 'ho'
+            })[code] || '';
+
+            const totalsByStatus = { PR: 0, AB: 0, LA: 0, LE: 0, HO: 0 };
+            let workingDays = 0;
+            let holidayDays = 0;
+
+            dates.forEach((date) => {
+                const daily = recordsByDate.get(date);
+                if (daily?.isHoliday) holidayDays++;
+                else workingDays++;
+            });
+
+            const monthName = monthStart.toDate().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const teacherRows = teacherList.map(({ id, teacher }, index) => {
+                const cells = [];
+                const rowTotals = { PR: 0, AB: 0, LA: 0, LE: 0, HO: 0 };
+
+                dates.forEach((date) => {
+                    const daily = recordsByDate.get(date);
+                    const record = (daily?.records || []).find((item) =>
+                        String(item.teacherId || item.teacher?._id || '') === id
+                    );
+                    let code = statusCode(record?.status);
+                    if (!record && daily?.isHoliday) code = 'HO';
+                    if (code !== '-' && rowTotals[code] !== undefined) rowTotals[code]++;
+                    if (code !== '-' && totalsByStatus[code] !== undefined) totalsByStatus[code]++;
+                    cells.push(`<td class="day ${statusClass(code)}">${code}</td>`);
+                });
+
+                return `
+                    <tr>
+                        <td class="serial">${index + 1}</td>
+                        <td class="name">${String(teacher?.fullNameEng || teacher?.fullNameBng || 'Not available')}</td>
+                        ${cells.join('')}
+                        <td class="status-total pr">${rowTotals.PR}</td>
+                        <td class="status-total ab">${rowTotals.AB}</td>
+                        <td class="status-total la">${rowTotals.LA}</td>
+                        <td class="status-total le">${rowTotals.LE}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const printWindow = window.open('', '_blank', 'width=1200,height=800');
+            if (!printWindow) {
+                toast.error('পপ-আপ উইন্ডো বন্ধ আছে। মাসিক শিট দেখাতে পপ-আপ অনুমতি দিন।');
+                return;
+            }
+
+            printWindow.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Monthly Teacher Attendance - ${monthName}</title>
+    <style>
+        @page { size: A4 landscape; margin: 7mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; color: #0f172a; font-family: Arial, Helvetica, sans-serif;
+               -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .sheet { width: 100%; }
+        .header { text-align: center; margin-bottom: 5mm; }
+        .header h1 { margin: 0; font-size: 22px; color: #064e3b; }
+        .header h2 { margin: 3px 0 0; font-size: 15px; }
+        .meta { display: flex; justify-content: space-between; margin: 2mm 0; font-size: 11px; font-weight: 700; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        th, td { border: 1px solid #334155; height: 20px; text-align: center; vertical-align: middle; font-size: 8.5px; }
+        thead th { background: #dbeafe; color: #1e3a8a; font-weight: 800; }
+        th.serial { width: 30px; }
+        th.name { width: 150px; text-align: left; padding-left: 5px; }
+        th.day, td.day { width: calc((100% - 292px) / ${daysInMonth}); }
+        th.status-head { width: 27px; }
+        td.name { text-align: left; padding-left: 5px; font-size: 9px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+        td.serial { font-weight: 800; }
+        td.day { font-weight: 900; font-size: 8.5px; }
+        td.pr { background: #dcfce7; color: #166534; }
+        td.ab { background: #fee2e2; color: #991b1b; }
+        td.la { background: #fef3c7; color: #92400e; }
+        td.le { background: #dbeafe; color: #1d4ed8; }
+        td.ho { background: #f1f5f9; color: #475569; }
+        td.status-total { font-weight: 900; }
+        td.status-total.pr { background: #dcfce7; color: #166534; }
+        td.status-total.ab { background: #fee2e2; color: #991b1b; }
+        td.status-total.la { background: #fef3c7; color: #92400e; }
+        td.status-total.le { background: #dbeafe; color: #1d4ed8; }
+        .summary { display: flex; justify-content: space-between; gap: 8px; margin-top: 5mm;
+                   border: 1px solid #94a3b8; padding: 3mm; background: #f8fafc; font-size: 10px; }
+        .summary strong { color: #0f172a; }
+        .legend { margin-top: 3mm; font-size: 9px; }
+        .legend span { display: inline-block; margin-right: 12px; font-weight: 800; }
+        .legend .pr { color: #166534; } .legend .ab { color: #991b1b; }
+        .legend .la { color: #92400e; } .legend .le { color: #1d4ed8; } .legend .ho { color: #475569; }
+        @media print { body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <div class="sheet">
+        <div class="header">
+            <h1>${INSTITUTION_INFO.nameEng}</h1>
+            <h2>Monthly Teacher Attendance Register</h2>
+        </div>
+        <div class="meta">
+            <span>Month &amp; Year: ${monthName}</span>
+            <span>Total Working Days: ${workingDays}</span>
+            <span>Total Holidays: ${holidayDays}</span>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th class="serial">SL</th>
+                    <th class="name">Name of Employee</th>
+                    ${dates.map((date) => `<th class="day">${Number(date.slice(-2))}</th>`).join('')}
+                    <th class="status-head pr">PR</th>
+                    <th class="status-head ab">AB</th>
+                    <th class="status-head la">LA</th>
+                    <th class="status-head le">LE</th>
+                </tr>
+            </thead>
+            <tbody>${teacherRows || '<tr><td colspan="' + (daysInMonth + 6) + '">No teachers found</td></tr>'}</tbody>
+        </table>
+        <div class="legend">
+            Legend: <span class="pr">PR = Present</span><span class="ab">AB = Absent</span>
+            <span class="la">LA = Late</span><span class="le">LE = Leave</span><span class="ho">HO = Holiday</span>
+        </div>
+        <div class="summary">
+            <span><strong>Summary:</strong></span>
+            <span>Present: <strong>${totalsByStatus.PR}</strong></span>
+            <span>Absent: <strong>${totalsByStatus.AB}</strong></span>
+            <span>Late: <strong>${totalsByStatus.LA}</strong></span>
+            <span>Leave: <strong>${totalsByStatus.LE}</strong></span>
+            <span>Holiday: <strong>${totalsByStatus.HO}</strong></span>
+        </div>
+    </div>
+    <script>window.onload = () => setTimeout(() => window.print(), 350);</script>
+</body>
+</html>`);
+            printWindow.document.close();
+        } catch (error) {
+            toast.error(extractApiErrorMessage(error, 'মাসিক হাজিরা প্রিন্ট প্রস্তুত করা যায়নি।'));
+        } finally {
+            setIsPrintingMonthlySheet(false);
+        }
+    };
+
     // সামারি কাউন্টারসমূহ
     const summary = useMemo(() => {
         return {
@@ -387,6 +588,38 @@ export default function AttendanceManagement() {
                         <span className="font-bengali">ডিভাইস সিঙ্ক</span>
                     </Button>
 
+                    <select
+                        aria-label="মাসিক হাজিরার মাস"
+                        value={printMonth}
+                        onChange={(event) => setPrintMonth(Number(event.target.value))}
+                        className="h-10 rounded-xl border border-ink-faint bg-paper px-2.5 text-xs font-bengali font-bold text-ink outline-none"
+                    >
+                        {[
+                            'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+                            'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'
+                        ].map((month, index) => (
+                            <option key={month} value={index + 1}>{month}</option>
+                        ))}
+                    </select>
+                    <select
+                        aria-label="মাসিক হাজিরার বছর"
+                        value={printYear}
+                        onChange={(event) => setPrintYear(Number(event.target.value))}
+                        className="h-10 w-24 rounded-xl border border-ink-faint bg-paper px-2.5 text-xs font-mono font-bold text-ink outline-none"
+                    >
+                        {Array.from({ length: 5 }, (_, index) => moment.tz('Asia/Dhaka').year() - 2 + index).map((year) => (
+                            <option key={year} value={year}>{year}</option>
+                        ))}
+                    </select>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={Printer}
+                        isLoading={isPrintingMonthlySheet}
+                        onClick={handlePrintMonthlyTeacherAttendance}
+                    >
+                        <span className="font-bengali">মাসিক A4 Landscape প্রিন্ট</span>
+                    </Button>
                     <Button
                         variant="outline"
                         size="sm"

@@ -28,6 +28,14 @@ const systemSettingsSchema = new mongoose.Schema({
         autoIgnoreThresholdPercent: { type: Number, default: 30 },
         weekendDays: { type: [Number], default: [5] }
     },
+    studentAttendancePolicy: {
+        defaultInTime: { type: String, default: '08:00' },
+        absentAfterTime: { type: String, default: '09:00' },
+        weekendDays: { type: [Number], default: [5] },
+        autoAbsentEnabled: { type: Boolean, default: true },
+        defaultWorkingDayMinimumPresent: { type: Number, default: 3, min: 1 },
+        classWorkingDayMinimumPresent: { type: Map, of: Number, default: {} }
+    },
     payrollPolicy: {
         defaultBonusPercent: { type: Number, default: 50 },
         useExactCalendarDays: { type: Boolean, default: true }, // true = ওই মাসে যত দিন (২৮/২৯/৩০/৩১) তত দিয়ে ভাগ হবে

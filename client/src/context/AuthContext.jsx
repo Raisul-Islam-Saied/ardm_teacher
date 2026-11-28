@@ -15,6 +15,7 @@ import React, {
 import axiosClient, {
     TOKEN_STORAGE_KEY,
     USER_STORAGE_KEY,
+    getStoredAuthUser,
     clearAuthSessionStorage
 } from '@api/axiosClient';
 
@@ -23,6 +24,18 @@ export const SYSTEM_ROLES = Object.freeze({
     ADMIN: 'Admin',
     TEACHER: 'Teacher'
 });
+
+const isJwtExpired = (jwtToken) => {
+    if (!jwtToken) return true;
+    try {
+        const encodedPayload = jwtToken.split('.')[1];
+        if (!encodedPayload) return false;
+        const payload = JSON.parse(atob(encodedPayload.replace(/-/g, '+').replace(/_/g, '/')));
+        return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+        return false;
+    }
+};
 
 const AuthContext = createContext(null);
 
@@ -34,12 +47,21 @@ export function AuthProvider({ children }) {
             return null;
         }
     });
-    const [user, setUser] = useState(null);
+    const [user, setUser] = useState(() => getStoredAuthUser());
     const [isInitializing, setIsInitializing] = useState(true);
 
     useEffect(() => {
         let isMounted = true;
         if (!token) {
+            setIsInitializing(false);
+            return () => {
+                isMounted = false;
+            };
+        }
+        if (isJwtExpired(token)) {
+            clearAuthSessionStorage();
+            setToken(null);
+            setUser(null);
             setIsInitializing(false);
             return () => {
                 isMounted = false;
@@ -63,11 +85,16 @@ export function AuthProvider({ children }) {
                     setToken(null);
                 }
             })
-            .catch(() => {
+            .catch((error) => {
                 if (!isMounted) return;
-                clearAuthSessionStorage();
-                setToken(null);
-                setUser(null);
+                const status = error?.response?.status;
+                if (status === 401 || status === 403) {
+                    clearAuthSessionStorage();
+                    setToken(null);
+                    setUser(null);
+                } else {
+                    setUser(getStoredAuthUser());
+                }
             })
             .finally(() => {
                 if (isMounted) setIsInitializing(false);
