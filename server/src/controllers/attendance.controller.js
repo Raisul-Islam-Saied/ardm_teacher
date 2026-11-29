@@ -75,6 +75,7 @@ const setSpecialDateConfig = asyncHandler(async (req, res) => {
         },
         { upsert: true, new: true }
     );
+    await reconcileStudentDay({ date, modifiedBy: req.user._id });
 
     return res.status(200).json(
         new ApiResponse(
@@ -132,6 +133,13 @@ const deleteSpecialDate = asyncHandler(async (req, res) => {
         },
         { upsert: true, new: true }
     );
+    await StudentAttendance.deleteMany({
+        date: req.params.date,
+        status: 'Holiday',
+        isAutoMarked: true
+    });
+    await syncClassWorkingDayForDate(req.params.date, null, req.user._id);
+    await reconcileStudentDay({ date: req.params.date, modifiedBy: req.user._id });
     return res.status(200).json(new ApiResponse(200, 'তারিখটি পুনরায় খোলা দিন হিসেবে ফিরিয়ে নেওয়া হয়েছে।', specialDate));
 });
 
@@ -215,14 +223,16 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
     const rawBody = typeof req.body === 'string' ? req.body : '';
     const syncResult = await parseAndSyncRawZKTecoLogs(rawBody, 'ZKTeco_Device');
     let studentSynced = 0;
+    const affectedDates = new Set();
+    const parsedEntries = [];
 
     for (const line of rawBody.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)) {
         const dateTimeMatch = line.match(/(20\d{2}[/-]\d{1,2}[/-]\d{1,2})[ T,]+(\d{1,2}:\d{2}(?::\d{2})?)/);
         if (!dateTimeMatch) continue;
 
         const parts = line.split(/[\t,; ]+/).filter(Boolean);
-        const deviceId = parts.find((part) => /^\d+$/.test(part) && Number(part) < 100000);
-        if (!deviceId) continue;
+        const deviceId = parts[0];
+        if (!/^\d+$/.test(deviceId || '')) continue;
 
         const isoDate = dateTimeMatch[1].replace(/\//g, '-').split('-')
             .map((part, index) => index === 0 ? part : String(part).padStart(2, '0'))
@@ -235,7 +245,12 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
             true
         );
         if (!punchMoment.isValid()) continue;
+        parsedEntries.push({ deviceId, punchMoment });
+    }
 
+    parsedEntries.sort((a, b) => a.punchMoment.valueOf() - b.punchMoment.valueOf());
+
+    for (const { deviceId, punchMoment } of parsedEntries) {
         const student = await Student.findOne({
             status: 'Active',
             isActive: true,
@@ -281,13 +296,17 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
             },
             { upsert: true, new: true, runValidators: true }
         );
-        await syncClassWorkingDayForDate(date, student.classBn, null);
-        await reconcileStudentDay({ date });
+        affectedDates.add(date);
         studentSynced++;
     }
 
+    for (const date of affectedDates) {
+        await syncClassWorkingDayForDate(date, null, null);
+        await reconcileStudentDay({ date });
+    }
+
     res.set('Content-Type', 'text/plain');
-    return res.status(200).send(`OK: ${syncResult.newlySyncedPunches},STUDENT:${studentSynced}`);
+    return res.status(200).send(`OK: ${syncResult.newlySyncedPunches + studentSynced}`);
 });
 
 // ৪. পেনড্রাইভে এক্সপোর্ট করা ফাইল (.dat / .txt / .csv) অথবা টেক্সট ফ্রন্টএন্ড থেকে আপলোড করার API

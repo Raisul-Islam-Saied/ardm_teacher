@@ -1,12 +1,14 @@
 import {
-  ChevronLeft, CreditCard, Edit3, FileText,
-  MessageCircle, Phone,
-  Trash2
+  CalendarDays, CheckCircle2, ChevronLeft, Clock, CreditCard, Edit3, FileText,
+  Fingerprint, MessageCircle, Phone,
+  Trash2, XCircle
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import signImg from '../assets/principal-sign.png';
 import { CONFIG, DEFAULT_IMAGE } from '../config/systemConfig';
 import { canDeleteStudent, canEditStudent } from '../models/studentModel';
+import { studentAttendanceApi } from '../services/studentApiService';
 import { CLASS_PALETTE } from './UIComponents';
 
 // ================================================================
@@ -14,11 +16,55 @@ import { CLASS_PALETTE } from './UIComponents';
 // All Student Schema Fields · Untouched Exports · Untouched Siblings
 // ================================================================
 const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelete, onImageClick, siblings = [], onSelectSibling }) => {
+  const navigate = useNavigate();
   const canEdit = canEditStudent(currentUser, data, portalSettings);
   const canDelete = canDeleteStudent(currentUser, data, portalSettings);
   const [mounted, setMounted] = useState(false);
   const [activeSection, setActiveSection] = useState(null);
   const scrollRef = useRef(null);
+
+  // আজকের লাইভ হাজিরা স্ট্যাটাস
+  const [todayAtt, setTodayAtt] = useState({ loading: true, status: null, punchTime: null, isHoliday: false, holidayTitle: '' });
+
+  useEffect(() => {
+    let active = true;
+    const now = new Date();
+    const dhaka = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }));
+    const todayIso = `${dhaka.getFullYear()}-${String(dhaka.getMonth() + 1).padStart(2, '0')}-${String(dhaka.getDate()).padStart(2, '0')}`;
+
+    setTodayAtt({ loading: true, status: null, punchTime: null, isHoliday: false, holidayTitle: '' });
+    studentAttendanceApi
+      .getDaily({ date: todayIso, ...(data.ClassBn ? { classBn: data.ClassBn } : {}) })
+      .then((res) => {
+        if (!active) return;
+        const found = (res?.records || []).find(
+          (r) => String(r.studentCode) === String(data.ID) || (data._id && String(r.studentId) === String(data._id))
+        );
+        setTodayAtt({
+          loading: false,
+          status: found?.status || (res?.isHoliday ? 'Holiday' : 'Unmarked'),
+          punchTime: found?.punchTime || null,
+          isHoliday: Boolean(res?.isHoliday),
+          holidayTitle: res?.holidayTitle || ''
+        });
+      })
+      .catch(() => {
+        if (active) setTodayAtt((prev) => ({ ...prev, loading: false }));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [data.ID, data.ClassBn]);
+
+  const formatPunchTimeShort = (iso) => {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: true });
+    } catch {
+      return '';
+    }
+  };
 
   useEffect(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => setMounted(true)));
@@ -1364,6 +1410,64 @@ if (currentUser?.role === "Admin") {
             ══════════════════════════════════════ */}
             <div className="lg:col-span-8 px-4 lg:px-0 pt-4 lg:pt-0 pb-40 lg:pb-16">
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+
+                {/* ── 0. TODAY'S LIVE ATTENDANCE & FULL HISTORY CARD ── */}
+                <div
+                  className="xl:col-span-2 dv-section-card rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  style={{
+                    animationDelay: '0.42s',
+                    background: 'linear-gradient(135deg, #060D1F 0%, #0F1D3C 100%)',
+                    boxShadow: '0 12px 32px rgba(6,13,31,0.18)',
+                    border: '1px solid rgba(212,168,67,0.3)'
+                  }}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                        todayAtt.status === 'Present'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                          : todayAtt.status === 'Absent'
+                            ? 'bg-red-500/20 text-red-300 border border-red-400/40'
+                            : todayAtt.status === 'Holiday'
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                              : 'bg-white/10 text-slate-300 border border-white/15'
+                      }`}
+                    >
+                      {todayAtt.status === 'Present' ? (
+                        <CheckCircle2 size={24} />
+                      ) : todayAtt.status === 'Absent' ? (
+                        <XCircle size={24} />
+                      ) : (
+                        <Clock size={24} />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-[#D4A843] flex items-center gap-1.5">
+                        <Fingerprint size={12} /> আজকের হাজিরা স্ট্যাটাস
+                      </p>
+                      <p className="text-sm sm:text-base font-black text-white mt-0.5 truncate">
+                        {todayAtt.loading
+                          ? 'যাচাই করা হচ্ছে...'
+                          : todayAtt.status === 'Present'
+                            ? `আজ উপস্থিত (Present)${todayAtt.punchTime ? ` · ${formatPunchTimeShort(todayAtt.punchTime)}` : ''}`
+                            : todayAtt.status === 'Absent'
+                              ? 'আজ অনুপস্থিত (Absent)'
+                              : todayAtt.status === 'Holiday'
+                                ? `আজ ছুটি (${todayAtt.holidayTitle || 'Holiday'})`
+                                : 'এখনো পাঞ্চ হয়নি (Unmarked)'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/students/${data.ID}/attendance`, { state: { student: data } })}
+                    className="dv-action-btn px-4 py-3 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#F7E09A] text-[#060D1F] text-xs font-black flex items-center justify-center gap-2 shadow-lg shrink-0"
+                  >
+                    <CalendarDays size={16} />
+                    <span>সম্পূর্ণ হাজিরা দেখুন</span>
+                  </button>
+                </div>
 
                 {/* ── 1. Academic Info ── */}
                 <PremiumSection

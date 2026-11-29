@@ -79,6 +79,8 @@ const updateSystemSettings = asyncHandler(async (req, res) => {
     const reqPortal = req.body.studentPortal || {};
     const curClassPerm = curPortal.classTeacherPermissions || {};
     const reqClassPerm = reqPortal.classTeacherPermissions || {};
+    const curNotif = current.notificationPolicy || {};
+    const reqNotif = req.body.notificationPolicy || {};
 
     const updated = await SystemSettings.findOneAndUpdate(
         { key: 'GLOBAL_SETTINGS' },
@@ -98,6 +100,22 @@ const updateSystemSettings = asyncHandler(async (req, res) => {
                 payrollPolicy: {
                     ...current.payrollPolicy,
                     ...(req.body.payrollPolicy || {})
+                },
+                notificationPolicy: {
+                    ...curNotif,
+                    ...reqNotif,
+                    student: {
+                        ...(curNotif.student || {}),
+                        ...(reqNotif.student || {})
+                    },
+                    teacher: {
+                        ...(curNotif.teacher || {}),
+                        ...(reqNotif.teacher || {})
+                    },
+                    payroll: {
+                        ...(curNotif.payroll || {}),
+                        ...(reqNotif.payroll || {})
+                    }
                 },
                 studentPortal: {
                     ...curPortal,
@@ -409,6 +427,8 @@ const exportFullDatabaseBackup = asyncHandler(async (req, res) => {
             students,
             attendances,
             specialDates,
+            studentAttendances,
+            studentClassWorkingDays,
             leaveRequests,
             salaries,
             salaryHistories,

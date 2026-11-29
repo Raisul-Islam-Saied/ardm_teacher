@@ -43,6 +43,33 @@ const systemSettingsSchema = new mongoose.Schema({
         enableProRataForMidMonthJoin: { type: Boolean, default: true },
         autoDeductLoanInstallment: { type: Boolean, default: true }
     },
+    notificationPolicy: {
+        smsEnabled: { type: Boolean, default: false },
+        emailEnabled: { type: Boolean, default: true },
+        student: {
+            onRegisterSms: { type: Boolean, default: false },
+            onEditSms: { type: Boolean, default: false },
+            onPromoteSms: { type: Boolean, default: false },
+            onPresentSms: { type: Boolean, default: false },
+            onAbsentSms: { type: Boolean, default: false },
+            absentSmsTime: { type: String, default: '10:05' }
+        },
+        teacher: {
+            onRegisterSms: { type: Boolean, default: false },
+            onRegisterEmail: { type: Boolean, default: true },
+            onEditSms: { type: Boolean, default: false },
+            onEditEmail: { type: Boolean, default: false },
+            onApprovalSms: { type: Boolean, default: false },
+            onApprovalEmail: { type: Boolean, default: true },
+            onLeaveStatusSms: { type: Boolean, default: false },
+            onLeaveStatusEmail: { type: Boolean, default: true }
+        },
+        payroll: {
+            onSalarySlipEmail: { type: Boolean, default: true },
+            onSalaryPaidSms: { type: Boolean, default: false },
+            onLoanCreatedSms: { type: Boolean, default: false }
+        }
+    },
     studentPortal: {
         onlyAdminResults: { type: Boolean, default: true },
         maintenanceMode: { type: Boolean, default: false },

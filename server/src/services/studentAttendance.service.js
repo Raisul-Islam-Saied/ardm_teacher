@@ -269,7 +269,7 @@ const reconcileStudentDay = async ({ date, force = false, modifiedBy = null } = 
 
     for (const student of activeStudents) {
         const current = existingByStudentId.get(String(student._id));
-        if (current?.status === 'Present' || current?.isManuallyEdited || current?.status === 'Absent') continue;
+        if (current?.status === 'Present' || current?.isManuallyEdited) continue;
         const classBn = normalizeClassBn(student.classBn);
         if (classBn && classStatusMap.get(classBn) === 'CLOSED') {
             if (current?.isAutoMarked && current?.status !== 'Unmarked') {
@@ -300,6 +300,7 @@ const reconcileStudentDay = async ({ date, force = false, modifiedBy = null } = 
             }
             continue;
         }
+        if (current?.status === 'Absent') continue;
         ops.push({
             updateOne: {
                 filter: { studentId: student._id, date },
@@ -365,11 +366,17 @@ const syncClassWorkingDayForDate = async (date, classBn = null, modifiedBy = nul
         ).length;
         const minimumPresentRequired = getClassMinimumPresent(dayState.policy, normalizedClass);
         const existing = existingMap.get(normalizedClass);
+        const now = moment.tz('Asia/Dhaka');
+        const cutoffMinutes = timeToMinutes(dayState.policy.absentAfterTime);
+        const nowMinutes = (now.hours() * 60) + now.minutes();
+        const cutoffNotReached = dayState.target.isSame(now, 'day') && nowMinutes < cutoffMinutes;
         const status = dayState.isHoliday
             ? (existing?.isAutoResolved === false ? existing.status : 'HOLIDAY')
             : (existing?.isAutoResolved === false
                 ? existing.status
-                : (presentCount >= minimumPresentRequired ? 'WORKING' : 'CLOSED'));
+                : (presentCount >= minimumPresentRequired
+                    ? 'WORKING'
+                    : cutoffNotReached ? 'PENDING' : 'CLOSED'));
 
         ops.push({
             updateOne: {

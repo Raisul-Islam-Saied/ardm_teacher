@@ -5,14 +5,15 @@ import Index from "./Index";
 import Info from "./info";
 import Mantainance from "./Mantainance";
 import Result from "./Result";
-import TeacherAssignClassView from './views/TeacherAssignClassView';
 import ResultAnalysisDashboard from "./ResultAnalysisDashboard";
+import { getStoredAuthUser } from "./services/axiosClient";
 import { systemSettingsApi } from "./services/studentApiService";
 import TopperFinder from "./TopperFinder";
 import PasswordRecoveryView from "./views/PasswordRecoveryView";
-import TeacherDirectoryView from './views/TeacherDirectoryView';
-import TeacherProfileDetailView from './views/TeacherProfileDetailView';
-
+import TeacherAssignClassView from "./views/TeacherAssignClassView";
+import TeacherDirectoryView from "./views/TeacherDirectoryView";
+import TeacherProfileDetailView from "./views/TeacherProfileDetailView";
+import StudentAttendanceDetailView from "./views/StudentAttendanceDetailView";
 function App() {
   const [maintenanceMode, setMaintenanceMode] = useState(
     () => Boolean(getPortalSettings().maintenanceMode)
@@ -38,24 +39,36 @@ function App() {
     };
   }, []);
 
-  if (maintenanceMode) {
+  const storedUser = getStoredAuthUser();
+  const isAdminBypass = ["Admin", "SuperAdmin"].includes(storedUser?.role);
+  const isSettingsPath = window.location.pathname === "/settings";
+
+  if (maintenanceMode && !isAdminBypass && !isSettingsPath) {
     return <Mantainance />;
   }
 
   return (
     <BrowserRouter>
+      {maintenanceMode && isAdminBypass && (
+        <div className="bg-red-600 text-white text-[11px] font-black text-center py-1.5 px-3 sticky top-0 z-[9999] tracking-wide">
+          মেইনটেন্যান্স মোড চালু আছে — সাধারণ ভিজিটর ও শিক্ষকদের জন্য পোর্টাল বন্ধ (শুধুমাত্র অ্যাডমিন অ্যাক্সেস চালু)
+        </div>
+      )}
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/profile" element={<Index />} />
         <Route path="/promote" element={<Index />} />
+        <Route path="/settings" element={<Index />} />
+        <Route path="/attendance" element={<Index />} />
         <Route path="/search" element={<Index />} />
         <Route path="/admission" element={<Index />} />
         <Route path="/admission/:step" element={<Index />} />
+        <Route path="/students/:studentId/attendance" element={<StudentAttendanceDetailView />} />
         <Route path="/students/:studentId" element={<Index />} />
         <Route path="/students/:studentId/edit" element={<Index />} />
         <Route path="/students/:studentId/edit/:step" element={<Index />} />
         <Route path="/password-recovery" element={<PasswordRecoveryView />} />
-        
+
         <Route path="/student" element={<Info />} />
         <Route path="/result" element={<Result />} />
         <Route path="/teacher" element={<TeacherDirectoryView />} />

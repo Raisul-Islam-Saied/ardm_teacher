@@ -241,4 +241,72 @@ export const studentApi = {
     }
 };
 
+export const studentAttendanceApi = {
+    async getDaily(params = {}) {
+        const res = await axiosClient.get('/attendance/students/daily', { params });
+        return res.data?.data || {};
+    },
+
+    async override(payload) {
+        const res = await axiosClient.put('/attendance/students/override', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async saveBulk(payload) {
+        const res = await axiosClient.put('/attendance/students/bulk', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async getMonthly(params = {}) {
+        const res = await axiosClient.get('/attendance/students/monthly', { params });
+        return res.data?.data || {};
+    },
+
+    async getRangeReport(params = {}) {
+        const res = await axiosClient.get('/attendance/students/report', { params });
+        return res.data?.data || {};
+    },
+
+    async setClassWorkingDay(payload) {
+        const res = await axiosClient.put('/attendance/students/class-working-day', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async uploadUsb({ file, rawLogsText }) {
+        if (file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            const res = await axiosClient.post('/attendance/students/upload-usb', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 60000
+            });
+            return { data: res.data?.data, message: res.data?.message };
+        }
+        const res = await axiosClient.post(
+            '/attendance/students/upload-usb',
+            { rawLogsText },
+            { timeout: 60000 }
+        );
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async reconcile(payload = {}) {
+        const res = await axiosClient.post('/attendance/students/reconcile', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async setSpecialDate(payload) {
+        const res = await axiosClient.post('/attendance/special-date', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async getPublicAttendance(studentCode, params = {}) {
+        const res = await axiosClient.get(
+            `/attendance/students/public/${encodeURIComponent(studentCode)}`,
+            { params }
+        );
+        return res.data?.data || {};
+    }
+};
+
 export default studentApi;
