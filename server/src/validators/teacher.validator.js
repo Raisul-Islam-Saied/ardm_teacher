@@ -6,6 +6,7 @@ const {
     BLOOD_GROUPS,
     DESIGNATIONS,
     DEGREE_LEVEL_WEIGHTS,
+    normalizeDegreeLevel,
     VALID_CLASS_BN
 } = require('../constants/system.constants');
 
@@ -327,6 +328,7 @@ const commonMilitaryRules = [
         .isArray({ max: 6 }).withMessage('শিক্ষাগত যোগ্যতা সর্বোচ্চ ৬টি Array আকারে হতে হবে'),
 
     body('academicQualifications.*.degreeLevel')
+        .customSanitizer(normalizeDegreeLevel)
         .isIn(Object.keys(DEGREE_LEVEL_WEIGHTS)).withMessage('সঠিক ডিগ্রি লেভেল নির্বাচন করুন'),
 
     body('academicQualifications.*.examTitle')
@@ -511,7 +513,7 @@ const updateTeacherValidator = [
             .matches(/^\d{4}$/).withMessage('পোস্ট কোড অবশ্যই ৪ সংখ্যার হতে হবে')
     ]),
     body('academicQualifications').optional().isArray({ max: 6 }).withMessage('শিক্ষাগত যোগ্যতা সর্বোচ্চ ৬টি হতে পারে'),
-    body('academicQualifications.*.degreeLevel').optional().isIn(Object.keys(DEGREE_LEVEL_WEIGHTS)).withMessage('সঠিক ডিগ্রি লেভেল নির্বাচন করুন'),
+    body('academicQualifications.*.degreeLevel').optional().customSanitizer(normalizeDegreeLevel).isIn(Object.keys(DEGREE_LEVEL_WEIGHTS)).withMessage('সঠিক ডিগ্রি লেভেল নির্বাচন করুন'),
     body('academicQualifications.*.examTitle').optional({ checkFalsy: true }).customSanitizer(sanitizeClean).isLength({ max: 100 }).withMessage('পরীক্ষার নাম সর্বোচ্চ ১০০ অক্ষরের হতে পারে'),
     body('academicQualifications.*.majorOrGroup').optional({ checkFalsy: true }).customSanitizer(sanitizeClean).isLength({ max: 100 }).withMessage('বিভাগ বা বিষয় সর্বোচ্চ ১০০ অক্ষরের হতে পারে'),
     body('academicQualifications.*.boardOrUniversity').optional({ checkFalsy: true }).customSanitizer(sanitizeClean).isLength({ max: 100 }).withMessage('বোর্ড বা বিশ্ববিদ্যালয়ের নাম সর্বোচ্চ ১০০ অক্ষরের হতে পারে'),

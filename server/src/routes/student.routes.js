@@ -9,6 +9,8 @@ const {
     getPublicStudentVerification,
     updateStudent,
     deleteStudent,
+    restoreStudent,
+    permanentlyDeleteStudent,
     promoteStudentsBulk
 } = require('../controllers/student.controller');
 const {
@@ -41,6 +43,18 @@ router
         validateRequest,
         registerStudent
     );
+
+router.patch(
+    '/:id/restore',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+    restoreStudent
+);
+
+router.delete(
+    '/:id/permanent',
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+    permanentlyDeleteStudent
+);
 
 router
     .route('/:id')

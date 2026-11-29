@@ -5,6 +5,7 @@ import Step1PersonalIdentity, { validateStep1PersonalData } from '@pages/public/
 import Step2ParentsAcademic, { validateStep2ParentsAcademicData } from '@pages/public/registration/Step2ParentsAcademic';
 import Step3AddressContact, { validateStep3AddressContactData } from '@pages/public/registration/Step3AddressContact';
 import Step4PhotoReview from '@pages/public/registration/Step4PhotoReview';
+import { normalizeDegreeLevel } from '@constants/app.constants';
 import { extractPureDigits, toEnglishDigits } from '@utils/formatters';
 import { ArrowLeft, ArrowRight, Briefcase, Camera, GraduationCap, MapPin, Save, UserRound, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -128,6 +129,7 @@ function mapTeacherToForm(teacher) {
         mothersNameBng: teacher.mothersNameBng || '',
         academicQualifications: (teacher.academicQualifications || []).map((qualification, index) => ({
             ...qualification,
+            degreeLevel: normalizeDegreeLevel(qualification.degreeLevel),
             id: `saved-${index}`,
             passingYear: String(qualification.passingYear || ''),
             gpaOrCgpa: qualification.gpaOrCgpa == null ? '' : String(qualification.gpaOrCgpa),
@@ -208,6 +210,7 @@ function prepareQualifications(qualifications = []) {
 
         return {
             ...fields,
+            degreeLevel: normalizeDegreeLevel(fields.degreeLevel),
             examTitle: String(fields.examTitle || '').trim(),
             majorOrGroup: String(fields.majorOrGroup || '').trim(),
             boardOrUniversity: String(fields.boardOrUniversity || '').trim(),

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const moment = require('moment-timezone');
 const Teacher = require('../models/Teacher');
+const Student = require('../models/Student');
 const { DESIGNATION_DETAILS } = require('../constants/system.constants');
 
 /**
@@ -52,8 +53,17 @@ const generateTenDigitTeacherId = async (joiningDate, dateOfBirth, designation) 
  * ২. পরবর্তী খালি থাকা বায়োমেট্রিক ডিভাইস আইডি (1, 2, 3...) স্বয়ংক্রিয়ভাবে বের করা
  */
 const getNextAvailableBiometricId = async () => {
-    const teachers = await Teacher.find().select('biometricDeviceId').sort({ biometricDeviceId: 1 }).lean();
-    const usedIds = new Set(teachers.map(t => Number(t.biometricDeviceId)));
+    const [teachers, students] = await Promise.all([
+        Teacher.find().select('biometricDeviceId').lean(),
+        Student.find().select('studentCode biometricDeviceId').lean()
+    ]);
+    const usedIds = new Set([
+        ...teachers.map((teacher) => Number(teacher.biometricDeviceId)),
+        ...students.flatMap((student) => [
+            Number(student.biometricDeviceId),
+            Number(student.studentCode)
+        ])
+    ]);
     let candidate = 1;
     while (usedIds.has(candidate)) {
         candidate++;

@@ -5,6 +5,8 @@ const DEFAULT_STUDENT_PORTAL_SETTINGS = Object.freeze({
     onlyAdminResults: true,
     maintenanceMode: false,
     resultPublishTime: '2026-08-17T19:30:00+06:00',
+    activeSession: 'All',
+    includeInactiveStudents: true,
     classTeacherPermissions: {
         ownClass: { add: true, edit: true, delete: true, export: true },
         otherClass: { add: false, edit: false, delete: false, export: false }
@@ -65,6 +67,15 @@ const validateStudentPortalSettings = (input) => {
     if (typeof input.resultPublishTime !== 'string' || Number.isNaN(Date.parse(input.resultPublishTime))) {
         throw new ApiError(400, 'রেজাল্ট প্রকাশের বৈধ তারিখ ও সময় দিতে হবে।');
     }
+    if (input.activeSession !== undefined && typeof input.activeSession !== 'string') {
+        throw new ApiError(400, 'ডিফল্ট শিক্ষাবর্ষ অবশ্যই টেক্সট হতে হবে।');
+    }
+    if (
+        input.includeInactiveStudents !== undefined &&
+        typeof input.includeInactiveStudents !== 'boolean'
+    ) {
+        throw new ApiError(400, 'Inactive শিক্ষার্থী দেখানোর সেটিং true অথবা false হতে হবে।');
+    }
 
     const classTeacherPermissions = input.classTeacherPermissions;
     if (!classTeacherPermissions || typeof classTeacherPermissions !== 'object') {
@@ -75,6 +86,8 @@ const validateStudentPortalSettings = (input) => {
         onlyAdminResults: input.onlyAdminResults,
         maintenanceMode: input.maintenanceMode,
         resultPublishTime: input.resultPublishTime,
+        activeSession: input.activeSession?.trim() || 'All',
+        includeInactiveStudents: input.includeInactiveStudents ?? true,
         classTeacherPermissions: {
             ownClass: validatePermissions(classTeacherPermissions.ownClass, 'নিজের ক্লাসের অনুমতি'),
             otherClass: validatePermissions(classTeacherPermissions.otherClass, 'অন্য ক্লাসের অনুমতি')

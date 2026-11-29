@@ -31,7 +31,7 @@ import {
     SlidersHorizontal,
     Sparkles
 } from 'lucide-react';
-import { INSTITUTION_INFO, DEGREE_LEVELS } from '@constants/app.constants';
+import { INSTITUTION_INFO, DEGREE_LEVELS, normalizeDegreeLevel } from '@constants/app.constants';
 import {
     Button,
     Badge,
@@ -48,8 +48,7 @@ import {
     formatDisplayDate,
     formatTeacherAddress,
     calculateLiveRankMetrics,
-    extractPureDigits,
-    formatAcademicResult
+    extractPureDigits
 } from '@utils/formatters';
 import DigitalRegistryIdCard from '@pages/public/registration/DigitalRegistryIdCard';
 import AdminTeacherProfileEditor from './AdminTeacherProfileEditor';
@@ -661,48 +660,62 @@ export default function TeacherProfileDossier() {
                             শিক্ষাগত যোগ্যতা ও র‍্যাংকিং মূল্যায়ন সনদসমূহ
                         </h3>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
-                                <thead>
-                                    <tr className="bg-paper-deep border-b border-ink-faint font-bengali text-emerald-deep">
-                                        <th className="py-2.5 px-3">ডিগ্রির স্তর</th>
-                                        <th className="py-2.5 px-3">পরীক্ষার নাম ও বিষয়</th>
-                                        <th className="py-2.5 px-3">বোর্ড / বিশ্ববিদ্যালয়</th>
-                                        <th className="py-2.5 px-3 text-center">পাসের সন</th>
-                                        <th className="py-2.5 px-3 text-right">ফলাফল</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-ink-faint font-bengali">
-                                    {academicQualifications.map((q, idx) => {
-                                        const degObj = DEGREE_LEVELS.find((d) => d.key === q.degreeLevel);
-                                        return (
-                                            <tr key={idx}>
-                                                <td className="py-2.5 px-3 font-bold text-emerald-deep">
-                                                    {degObj ? degObj.labelBng : q.degreeLevel}
-                                                </td>
-                                                <td className="py-2.5 px-3">
-                                                    {q.examTitle} {q.majorOrGroup ? `(${q.majorOrGroup})` : ''}
-                                                    {(q.rollNumber || q.registrationNumber || q.courseDuration) && (
-                                                        <span className="mt-0.5 block text-[10px] text-ink-muted">
-                                                            {[
-                                                                q.rollNumber && `রোল: ${q.rollNumber}`,
-                                                                q.registrationNumber && `রেজি: ${q.registrationNumber}`,
-                                                                q.courseDuration && `মেয়াদ: ${q.courseDuration} বছর`
-                                                            ].filter(Boolean).join(' · ')}
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="py-2.5 px-3 text-ink-soft">{q.boardOrUniversity}</td>
-                                                <td className="py-2.5 px-3 text-center font-mono">{q.passingYear}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald">
-                                                    {formatAcademicResult(q)}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                        {academicQualifications.length === 0 ? (
+                            <p className="rounded-xl border border-ink-faint bg-white px-4 py-8 text-center font-bengali text-xs font-semibold text-ink-muted">
+                                কোনো শিক্ষাগত যোগ্যতা যুক্ত করা হয়নি।
+                            </p>
+                        ) : (
+                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                                {academicQualifications.map((q, idx) => {
+                                    const normalizedLevel = normalizeDegreeLevel(q.degreeLevel);
+                                    const degree = DEGREE_LEVELS.find((item) => item.key === normalizedLevel);
+                                    const fields = [
+                                        ['ডিগ্রির স্তর', degree?.labelBng || normalizedLevel],
+                                        ['পরীক্ষার নাম', q.examTitle],
+                                        ['বিষয় / গ্রুপ', q.majorOrGroup],
+                                        ['বোর্ড / বিশ্ববিদ্যালয়', q.boardOrUniversity],
+                                        ['রোল নম্বর', q.rollNumber],
+                                        ['রেজিস্ট্রেশন নম্বর', q.registrationNumber],
+                                        ['পাসের বছর', q.passingYear],
+                                        ['কোর্সের মেয়াদ', q.courseDuration],
+                                        ['ফলাফলের ধরন', q.resultType],
+                                        ['গ্রেড / বিভাগ', q.resultGrade],
+                                        ['GPA / CGPA', q.gpaOrCgpa],
+                                        ['স্কেল', q.scale]
+                                    ];
+                                    return (
+                                        <article
+                                            key={q._id || idx}
+                                            className="overflow-hidden rounded-2xl border border-ink-faint bg-gradient-to-br from-white via-white to-emerald-50/50 shadow-sm"
+                                        >
+                                            <div className="flex items-start justify-between gap-3 border-b border-ink-faint bg-paper-deep/50 px-4 py-3">
+                                                <div className="min-w-0">
+                                                    <span className="inline-flex rounded-full border border-emerald/20 bg-emerald/5 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-deep">
+                                                        {normalizedLevel || '—'}
+                                                    </span>
+                                                    <h4 className="mt-2 break-words font-bengali text-sm font-bold text-ink">
+                                                        {q.examTitle || 'পরীক্ষার নাম নেই'}
+                                                    </h4>
+                                                </div>
+                                                <span className="shrink-0 rounded-xl border border-ink-faint bg-white px-3 py-1.5 font-mono text-xs font-bold text-ink">
+                                                    {q.passingYear || '—'}
+                                                </span>
+                                            </div>
+                                            <dl className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
+                                                {fields.map(([label, value]) => (
+                                                    <div key={label} className="min-w-0 rounded-xl border border-ink-faint/70 bg-white/80 px-3 py-2">
+                                                        <dt className="font-bengali text-[10px] font-semibold text-ink-muted">{label}</dt>
+                                                        <dd className="mt-1 break-words font-bengali text-xs font-bold text-ink">
+                                                            {value !== undefined && value !== null && value !== '' ? String(value) : '—'}
+                                                        </dd>
+                                                    </div>
+                                                ))}
+                                            </dl>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

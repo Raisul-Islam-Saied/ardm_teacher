@@ -417,7 +417,15 @@ export function validateAcademicEntry(entry) {
         errors.majorOrGroup = 'বিভাগ বা বিষয় নির্বাচন করুন।';
     }
 
-    if (['Fazil', 'Honours', 'Kamil', 'Masters'].includes(entry.degreeLevel) && !entry.courseDuration) {
+    if ([
+        'Fazil',
+        'Honours',
+        'Kamil',
+        'Masters',
+        'PhD',
+        'Graduation / Equivalent Level',
+        'Masters / Equivalent Level'
+    ].includes(entry.degreeLevel) && !entry.courseDuration) {
         errors.courseDuration = 'কোর্সের মেয়াদ নির্বাচন করুন।';
     }
 

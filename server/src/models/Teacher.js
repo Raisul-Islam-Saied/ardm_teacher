@@ -8,6 +8,7 @@ const {
     DESIGNATIONS,
     DESIGNATION_DETAILS,
     DEGREE_LEVEL_WEIGHTS,
+    normalizeDegreeLevel,
     VALID_CLASS_BN
 } = require('../constants/system.constants');
 
@@ -38,7 +39,8 @@ const academicQualificationSchema = new mongoose.Schema({
     degreeLevel: {
         type: String,
         enum: Object.keys(DEGREE_LEVEL_WEIGHTS),
-        required: [true, 'ডিগ্রির স্তর (যেমন: Kamil, Fazil, Masters, Honours, Alim, Dakhil) উল্লেখ করা আবশ্যক']
+        set: normalizeDegreeLevel,
+        required: [true, 'শিক্ষাগত স্তর নির্বাচন করা আবশ্যক']
     },
     examTitle: { type: String, required: true, trim: true, maxlength: 100 },
     majorOrGroup: { type: String, trim: true, default: '', maxlength: 100 },

@@ -74,6 +74,8 @@ const systemSettingsSchema = new mongoose.Schema({
         onlyAdminResults: { type: Boolean, default: true },
         maintenanceMode: { type: Boolean, default: false },
         resultPublishTime: { type: String, default: '2026-08-17T19:30:00+06:00' },
+        activeSession: { type: String, default: 'All' },
+        includeInactiveStudents: { type: Boolean, default: true },
         classTeacherPermissions: {
             ownClass: {
                 add: { type: Boolean, default: true },

@@ -8,6 +8,8 @@ export const DEFAULT_PORTAL_SETTINGS = {
   onlyAdminResults: true,
   maintenanceMode: false,
   resultPublishTime: "2026-08-17T19:30:00+06:00",
+  activeSession: "All",
+  includeInactiveStudents: true,
   classTeacherPermissions: {
     ownClass: {
       add: true,
@@ -41,6 +43,8 @@ function mergePortalSettings(raw = {}) {
     onlyAdminResults: sp.onlyAdminResults ?? DEFAULT_PORTAL_SETTINGS.onlyAdminResults,
     maintenanceMode: sp.maintenanceMode ?? DEFAULT_PORTAL_SETTINGS.maintenanceMode,
     resultPublishTime: sp.resultPublishTime || DEFAULT_PORTAL_SETTINGS.resultPublishTime,
+    activeSession: sp.activeSession ?? DEFAULT_PORTAL_SETTINGS.activeSession,
+    includeInactiveStudents: sp.includeInactiveStudents ?? DEFAULT_PORTAL_SETTINGS.includeInactiveStudents,
     classTeacherPermissions: {
       ownClass: {
         add: own.add ?? DEFAULT_PORTAL_SETTINGS.classTeacherPermissions.ownClass.add,

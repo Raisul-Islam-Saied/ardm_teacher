@@ -35,6 +35,7 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { DEFAULT_IMAGE } from '../config/systemConfig';
+import { normalizeDegreeLevel } from '../components/teacher/constants/app.constants';
 import TeacherAdminControlsPanel from '../components/TeacherAdminControlsPanel';
 import TeacherMonthlyAttendancePanel from '../components/TeacherMonthlyAttendancePanel';
 import TeacherSalaryHistoryPanel from '../components/TeacherSalaryHistoryPanel';
@@ -775,58 +776,50 @@ const TeacherProfileDetailView = () => {
                     ) : (
                       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         {qualifications.map((q, idx) => {
-                          const resultLabel =
-                            ['GPA', 'CGPA'].includes(q.resultType) && q.gpaOrCgpa
-                              ? `${q.resultType} ${q.gpaOrCgpa} / ${q.scale || 5}`
-                              : q.resultGrade
-                              ? `${q.resultGrade} ${q.resultType}`
-                              : q.resultType || 'Passed';
+                          const fields = [
+                            ['degreeLevel', 'ডিগ্রির স্তর', normalizeDegreeLevel(q.degreeLevel)],
+                            ['examTitle', 'পরীক্ষার নাম', q.examTitle],
+                            ['majorOrGroup', 'বিষয় / গ্রুপ', q.majorOrGroup],
+                            ['boardOrUniversity', 'বোর্ড / বিশ্ববিদ্যালয়', q.boardOrUniversity],
+                            ['rollNumber', 'রোল নম্বর', q.rollNumber, true],
+                            ['registrationNumber', 'রেজিস্ট্রেশন নম্বর', q.registrationNumber, true],
+                            ['passingYear', 'পাসের বছর', q.passingYear],
+                            ['courseDuration', 'কোর্সের মেয়াদ', q.courseDuration, true],
+                            ['resultType', 'ফলাফলের ধরন', q.resultType, true],
+                            ['resultGrade', 'গ্রেড / বিভাগ', q.resultGrade, true],
+                            ['gpaOrCgpa', 'GPA / CGPA', q.gpaOrCgpa, true],
+                            ['scale', 'স্কেল', q.scale, true]
+                          ];
                           return (
                             <div
-                              key={idx}
-                              className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 hover:border-indigo-300 transition space-y-2"
+                              key={q._id || idx}
+                              className="overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-indigo-50/50 shadow-sm transition hover:border-indigo-300 hover:shadow-md"
                             >
-                              <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#060D1F] text-[#F7E09A]">
-                                    {q.degreeLevel}
+                              <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 p-4">
+                                <div className="min-w-0">
+                                  <span className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[10px] font-black text-indigo-800">
+                                    {normalizeDegreeLevel(q.degreeLevel) || '—'}
                                   </span>
-                                  <h4 className="text-sm font-black text-slate-900 mt-1.5">
-                                    {q.examTitle || q.degreeLevel}
+                                  <h4 className="mt-2 break-words text-sm font-black text-slate-900">
+                                    {q.examTitle || 'পরীক্ষার নাম নেই'}
                                   </h4>
                                 </div>
-                                <span className="text-xs font-mono font-black px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-slate-700 shrink-0">
+                                <span className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-black text-slate-700">
                                   {q.passingYear || '—'}
                                 </span>
                               </div>
-
-                              <p className="text-xs font-bold text-slate-600">{q.boardOrUniversity || 'N/A'}</p>
-
-                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                {q.majorOrGroup && (
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">
-                                    বিষয়: {q.majorOrGroup}
-                                  </span>
-                                )}
-                                {canViewSensitive && resultLabel && (
-                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    {resultLabel}
-                                  </span>
-                                )}
-                                {canViewSensitive && q.courseDuration && (
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                                    মেয়াদ: {q.courseDuration}
-                                  </span>
-                                )}
-                              </div>
-
-                              {canViewSensitive && (q.rollNumber || q.registrationNumber) && (
-                                <p className="text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-200/70">
-                                  {q.rollNumber ? `Roll: ${q.rollNumber}` : ''}
-                                  {q.rollNumber && q.registrationNumber ? ' · ' : ''}
-                                  {q.registrationNumber ? `Reg: ${q.registrationNumber}` : ''}
-                                </p>
-                              )}
+                              <dl className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
+                                {fields.map(([key, label, value, isSensitive]) => (
+                                  <div key={key} className="min-w-0 rounded-xl border border-slate-100 bg-white/80 px-3 py-2">
+                                    <dt className="text-[10px] font-bold text-slate-400">{label}</dt>
+                                    <dd className="mt-1 break-words text-xs font-black text-slate-800">
+                                      {isSensitive && !canViewSensitive
+                                        ? (value !== undefined && value !== null && value !== '' ? 'সীমাবদ্ধ' : '—')
+                                        : (value !== undefined && value !== null && value !== '' ? String(value) : '—')}
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
                             </div>
                           );
                         })}
