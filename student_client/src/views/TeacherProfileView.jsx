@@ -28,6 +28,7 @@ import TeacherMonthlyAttendancePanel from '../components/TeacherMonthlyAttendanc
 import TeacherSalaryHistoryPanel from '../components/TeacherSalaryHistoryPanel';
 import { DEFAULT_PORTAL_SETTINGS } from '../config/systemConfig';
 import { authApi, systemSettingsApi, teacherPortalApi } from '../services/studentApiService';
+import { normalizeDegreeLevel } from '../components/teacher/constants/app.constants';
 
 const formatBDT = (n) =>
   new Intl.NumberFormat('bn-BD', { maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -373,12 +374,9 @@ const TeacherProfileView = ({ currentUser, onBack, onLogout }) => {
     ['scale', 'স্কেল']
   ];
 
-  const qualificationRows = (teacher.academicQualifications || []).flatMap((qualification, index) =>
-    toRows(qualification, qualificationLabels.map(([key, label]) => [
-      key,
-      `যোগ্যতা ${index + 1} — ${label}`
-    ]))
-  );
+  const academicQualifications = Array.isArray(teacher.academicQualifications)
+    ? teacher.academicQualifications
+    : [];
 
   const addressRows = (address) => toRows(address, ADDRESS_FIELDS);
 
@@ -451,7 +449,7 @@ const TeacherProfileView = ({ currentUser, onBack, onLogout }) => {
     },
     { title: 'বর্তমান ঠিকানা', rows: addressRows(teacher.presentAddress) },
     { title: 'স্থায়ী ঠিকানা', rows: addressRows(teacher.permanentAddress) },
-    { title: 'শিক্ষাগত যোগ্যতা', rows: qualificationRows },
+    { title: 'শিক্ষাগত যোগ্যতা', rows: [] },
     {
       title: 'অ্যাকাউন্ট ও র‍্যাংকিং পরিচিতি',
       rows: [
@@ -485,12 +483,58 @@ const TeacherProfileView = ({ currentUser, onBack, onLogout }) => {
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
         {profileSections.map((section) => (
-          <section key={section.title} className="rounded-2xl lg:rounded-3xl border border-slate-200/80 bg-white p-4 lg:p-5 shadow-sm">
+          <section
+            key={section.title}
+            className={`rounded-2xl lg:rounded-3xl border border-slate-200/80 bg-white p-4 lg:p-5 shadow-sm ${
+              section.title === 'শিক্ষাগত যোগ্যতা' ? 'md:col-span-2' : ''
+            }`}
+          >
             <h3 className="mb-3 pb-2 border-b border-slate-100 text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
               <span className="w-1.5 h-3.5 rounded-full bg-[#D4A843]" />
               {section.title}
             </h3>
-            {section.rows.length === 0 ? (
+            {section.title === 'শিক্ষাগত যোগ্যতা' ? (
+              academicQualifications.length === 0 ? (
+                <p className="py-2 text-xs font-bold text-slate-400">তথ্য দেওয়া নেই</p>
+              ) : (
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                  {academicQualifications.map((qualification, index) => (
+                    <article
+                      key={qualification._id || `qualification-${index}`}
+                      className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-amber-50/50 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3">
+                        <div className="min-w-0">
+                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-black text-amber-800">
+                            {normalizeDegreeLevel(qualification.degreeLevel) || '—'}
+                          </span>
+                          <h4 className="mt-2 break-words text-sm font-black text-slate-900">
+                            {qualification.examTitle || 'পরীক্ষার নাম নেই'}
+                          </h4>
+                        </div>
+                        <span className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-black text-slate-700">
+                          {formatProfileValue(qualification.passingYear)}
+                        </span>
+                      </div>
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-4">
+                        {qualificationLabels.map(([key, label]) => (
+                          <div key={key} className="min-w-0 rounded-xl border border-slate-100 bg-white/80 px-3 py-2">
+                            <dt className="text-[10px] font-bold text-slate-400">{label}</dt>
+                            <dd className="mt-1 break-words text-xs font-black text-slate-800">
+                              {formatProfileValue(
+                                key === 'degreeLevel'
+                                  ? normalizeDegreeLevel(qualification[key])
+                                  : qualification[key]
+                              )}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+              )
+            ) : section.rows.length === 0 ? (
               <p className="py-2 text-xs font-bold text-slate-400">তথ্য দেওয়া নেই</p>
             ) : (
               <dl className="divide-y divide-slate-100 text-xs">

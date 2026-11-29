@@ -38,12 +38,15 @@ const generateTenDigitStudentId = async (session, dateOfBirth, classBn, roll) =>
 const getNextAvailableStudentBiometricId = async () => {
     const [teachers, students] = await Promise.all([
         Teacher.find().select('biometricDeviceId').lean(),
-        Student.find({ biometricDeviceId: { $ne: null } }).select('biometricDeviceId').lean()
+        Student.find().select('studentCode biometricDeviceId').lean()
     ]);
 
     const usedIds = new Set([
         ...teachers.map(t => Number(t.biometricDeviceId)),
-        ...students.map(s => Number(s.biometricDeviceId))
+        ...students.flatMap((student) => [
+            Number(student.biometricDeviceId),
+            Number(student.studentCode)
+        ])
     ]);
 
     let candidate = 1001;

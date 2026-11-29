@@ -17,6 +17,7 @@ const {
     findStudentSiblings,
     generateStudentTokens
 } = require('../services/student.service');
+const { assertK40IdentifierAvailable } = require('../services/k40Identity.service');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -191,6 +192,8 @@ const registerStudent = asyncHandler(async (req, res) => {
     const finalBiometricId = biometricDeviceId
         ? Number(biometricDeviceId)
         : await getNextAvailableStudentBiometricId();
+    await assertK40IdentifierAvailable(finalStudentCode, 'student');
+    await assertK40IdentifierAvailable(finalBiometricId, 'student');
 
     const { uid, editToken } = generateStudentTokens();
     const permanentAddress = req.body.permanentAddress?.houseNameBn
@@ -278,13 +281,37 @@ const getAllStudents = asyncHandler(async (req, res) => {
     } = req.query;
 
     const filter = {};
-    if (includeDeleted !== 'true') {
-        filter.status = status || { $ne: 'Deleted' };
-    } else if (status) {
-        filter.status = status;
+    const shouldIncludeDeleted = includeDeleted === 'true';
+    const portalSettings = shouldIncludeDeleted
+        ? {}
+        : (await SystemSettings.getSettings()).studentPortal || {};
+    const requestedStatus = String(status || '').trim();
+
+    if (!shouldIncludeDeleted) {
+        if (!requestedStatus || requestedStatus === 'All') {
+            const excludedStatuses = ['Deleted'];
+            if (portalSettings.includeInactiveStudents === false) {
+                excludedStatuses.push('Inactive');
+            }
+            filter.status = { $nin: excludedStatuses };
+        } else {
+            filter.status = requestedStatus;
+        }
+    } else if (requestedStatus && requestedStatus !== 'All') {
+        filter.status = requestedStatus;
     }
 
-    if (session) filter.session = session;
+    const requestedSession = String(session || '').trim();
+    if (requestedSession && requestedSession !== 'All') {
+        filter.session = requestedSession;
+    } else if (
+        !shouldIncludeDeleted &&
+        !requestedSession &&
+        portalSettings.activeSession &&
+        String(portalSettings.activeSession).trim() !== 'All'
+    ) {
+        filter.session = String(portalSettings.activeSession).trim();
+    }
     if (classBn && classBn !== 'All') {
         const variants = getClassBnVariants(classBn);
         filter.classBn = variants.length > 1 ? { $in: variants } : variants[0];
@@ -345,7 +372,7 @@ const getPublicStudentVerification = asyncHandler(async (req, res) => {
         studentCode,
         status: { $ne: 'Deleted' }
     })
-        .select('studentCode fullNameBng fullNameEng classBn classEn roll session gender bloodGroup dateOfBirth fathersNameBng mothersNameBng presentAddress.villageBn presentAddress.unionBn presentAddress.upazilaBn presentAddress.districtBn profilePicture.url status')
+        .select('studentCode fullNameBng fullNameEng classBn classEn roll session group fourthSubject admissionDate religion gender bloodGroup dateOfBirth fathersNameBng fathersNameEng mothersNameBng mothersNameEng presentAddress profilePicture.url status')
         .lean();
 
     if (!student) {
@@ -406,6 +433,18 @@ const updateStudent = asyncHandler(async (req, res) => {
         }
     }
 
+    if (
+        Object.prototype.hasOwnProperty.call(req.body, 'biometricDeviceId') &&
+        req.body.biometricDeviceId !== null &&
+        req.body.biometricDeviceId !== ''
+    ) {
+        const parsedBiometricId = Number(req.body.biometricDeviceId);
+        if (!Number.isInteger(parsedBiometricId) || parsedBiometricId < 1) {
+            throw new ApiError(400, 'বায়োমেট্রিক ডিভাইস আইডি অবশ্যই ১ বা তার বেশি পূর্ণসংখ্যা হতে হবে।');
+        }
+        await assertK40IdentifierAvailable(parsedBiometricId, 'student', student._id);
+    }
+
     const editableFields = [
         'admissionDate', 'session', 'fullNameBng', 'fullNameEng', 'dateOfBirth',
         'gender', 'religion', 'bloodGroup', 'brnNumber', 'medicalNote',
@@ -417,7 +456,12 @@ const updateStudent = asyncHandler(async (req, res) => {
 
     editableFields.forEach((field) => {
         if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-            student.set(field, req.body[field]);
+            student.set(
+                field,
+                field === 'biometricDeviceId' && req.body[field] !== null && req.body[field] !== ''
+                    ? Number(req.body[field])
+                    : req.body[field]
+            );
         }
     });
 
@@ -668,6 +712,117 @@ const promoteStudentsBulk = asyncHandler(async (req, res) => {
     ));
 });
 
+const restoreStudent = asyncHandler(async (req, res) => {
+    const student = await Student.findById(req.params.id);
+    if (!student || student.status !== 'Deleted') {
+        throw new ApiError(404, 'ডিলিটকৃত শিক্ষার্থী খুঁজে পাওয়া যায়নি!');
+    }
+
+    // ১. আইডি / BRN / বোর্ড রেজিস্ট্রেশন সংঘর্ষ যাচাই
+    const uniqueOr = [{ studentCode: student.studentCode }];
+    if (student.brnNumber) uniqueOr.push({ brnNumber: student.brnNumber });
+    if (student.boardRegNo) uniqueOr.push({ boardRegNo: student.boardRegNo });
+
+    const identityConflict = await Student.findOne({
+        _id: { $ne: student._id },
+        status: { $ne: 'Deleted' },
+        $or: uniqueOr
+    }).select('fullNameBng studentCode brnNumber').lean();
+
+    if (identityConflict) {
+        throw new ApiError(
+            409,
+            `রিস্টোর করা সম্ভব নয়! একই আইডি বা জন্ম নিবন্ধন নম্বর ইতিমধ্যে '${identityConflict.fullNameBng}' (${identityConflict.studentCode})-এর নামে সক্রিয় আছে।`
+        );
+    }
+
+    // ২. একই সেশন ও শ্রেণিতে রোল সংঘর্ষ যাচাই (চাইলে req.body.roll দিয়ে নতুন রোল পাঠানো যাবে)
+    const targetRoll = req.body?.roll !== undefined && req.body?.roll !== ''
+        ? Number(req.body.roll)
+        : student.roll;
+
+    if (!Number.isInteger(targetRoll) || targetRoll < 1 || targetRoll > 500) {
+        throw new ApiError(400, 'রোল নম্বর ১ থেকে ৫০০-এর মধ্যে পূর্ণসংখ্যা হতে হবে।');
+    }
+
+    const rollConflict = await Student.findOne({
+        _id: { $ne: student._id },
+        session: student.session,
+        classBn: student.classBn,
+        roll: targetRoll,
+        status: { $in: ['Active', 'Inactive'] }
+    }).select('fullNameBng studentCode').lean();
+
+    if (rollConflict) {
+        throw new ApiError(
+            409,
+            `${student.session} সেশনের ${student.classBn} শ্রেণিতে রোল ${targetRoll} ইতিমধ্যে '${rollConflict.fullNameBng}'-এর নামে বরাদ্দ আছে! অনুগ্রহ করে নতুন রোল দিয়ে রিস্টোর করুন।`,
+            [{ field: 'roll', message: 'রোল সংঘর্ষ হয়েছে' }]
+        );
+    }
+
+    // ৩. বায়োমেট্রিক আইডি অন্য কেউ নিয়ে থাকলে নতুন খালি আইডি বরাদ্দ করা
+    let nextBiometricId = student.biometricDeviceId;
+    if (nextBiometricId) {
+        try {
+            await assertK40IdentifierAvailable(nextBiometricId, 'student', student._id);
+        } catch {
+            nextBiometricId = await getNextAvailableStudentBiometricId();
+        }
+    }
+
+    const restored = await Student.findByIdAndUpdate(
+        student._id,
+        {
+            $set: {
+                status: 'Active',
+                isActive: true,
+                roll: targetRoll,
+                biometricDeviceId: nextBiometricId,
+                statusReason: '',
+                updatedBy: req.user._id
+            }
+        },
+        { new: true, runValidators: false }
+    );
+
+    await AuditLog.recordLog({
+        req,
+        action: 'RESTORE_STUDENT',
+        module: 'Student',
+        targetId: String(student._id),
+        description: `ডিলিটকৃত শিক্ষার্থী রিস্টোর: ${student.fullNameBng} (ID: ${student.studentCode}, শ্রেণি: ${student.classBn}, রোল: ${targetRoll})`
+    }).catch(() => {});
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        `${student.fullNameBng} সফলভাবে পুনরুদ্ধার (Restore) হয়েছে!`,
+        restored
+    ));
+});
+
+const permanentlyDeleteStudent = asyncHandler(async (req, res) => {
+    const student = await Student.findById(req.params.id).lean();
+    if (!student || student.status !== 'Deleted') {
+        throw new ApiError(404, 'শুধুমাত্র ডিলিটকৃত শিক্ষার্থীর রেকর্ড স্থায়ীভাবে মুছে ফেলা যাবে।');
+    }
+
+    await Student.findByIdAndDelete(student._id);
+
+    await AuditLog.recordLog({
+        req,
+        action: 'PERMANENT_DELETE_STUDENT',
+        module: 'Student',
+        targetId: String(student._id),
+        description: `শিক্ষার্থী স্থায়ীভাবে মুছে ফেলা হয়েছে: ${student.fullNameBng} (ID: ${student.studentCode})`
+    }).catch(() => {});
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        `${student.fullNameBng}-এর রেকর্ড ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে।`
+    ));
+});
+
 module.exports = {
     getStudentMetadata,
     lookupLegacyStudentById,
@@ -677,5 +832,7 @@ module.exports = {
     getPublicStudentVerification,
     updateStudent,
     deleteStudent,
+    restoreStudent,
+    permanentlyDeleteStudent,
     promoteStudentsBulk
 };

@@ -41,6 +41,10 @@ export const BLOOD_GROUPS = Object.freeze([
 ]);
 
 export const DEGREE_LEVELS = Object.freeze([
+    { key: 'SSC / Equivalent Level', labelBng: 'এসএসসি / সমমান স্তর', labelEng: 'SSC / Equivalent Level', weight: 2 },
+    { key: 'HSC / Equivalent Level', labelBng: 'এইচএসসি / সমমান স্তর', labelEng: 'HSC / Equivalent Level', weight: 3 },
+    { key: 'Graduation / Equivalent Level', labelBng: 'স্নাতক / সমমান স্তর', labelEng: 'Graduation / Equivalent Level', weight: 4 },
+    { key: 'Masters / Equivalent Level', labelBng: 'মাস্টার্স / সমমান স্তর', labelEng: 'Masters / Equivalent Level', weight: 5 },
     { key: 'Kamil', labelBng: 'কামিল (Kamil)', labelEng: 'Kamil', weight: 5 },
     { key: 'Masters', labelBng: 'মাস্টার্স (Masters/MA/MSc/MSS/MBA)', labelEng: 'Masters', weight: 5 },
     { key: 'Fazil', labelBng: 'ফাজিল (Fazil)', labelEng: 'Fazil', weight: 4 },
@@ -52,6 +56,36 @@ export const DEGREE_LEVELS = Object.freeze([
     { key: 'JDC', labelBng: 'জেডিসি / অষ্টম শ্রেণি (JDC/JSC/Eight)', labelEng: 'JDC', weight: 1 },
     { key: 'Other', labelBng: 'অন্যান্য (Other)', labelEng: 'Other', weight: 0 }
 ]);
+
+const LEGACY_DEGREE_LEVEL_GROUPS = Object.freeze({
+    Dakhil: 'SSC / Equivalent Level',
+    SSC: 'SSC / Equivalent Level',
+    JDC: 'SSC / Equivalent Level',
+    JSC: 'SSC / Equivalent Level',
+    Eight: 'SSC / Equivalent Level',
+    Alim: 'HSC / Equivalent Level',
+    HSC: 'HSC / Equivalent Level',
+    Diploma: 'HSC / Equivalent Level',
+    Fazil: 'Graduation / Equivalent Level',
+    Honours: 'Graduation / Equivalent Level',
+    BA: 'Graduation / Equivalent Level',
+    BSc: 'Graduation / Equivalent Level',
+    BSS: 'Graduation / Equivalent Level',
+    BBA: 'Graduation / Equivalent Level',
+    Kamil: 'Masters / Equivalent Level',
+    Masters: 'Masters / Equivalent Level',
+    MA: 'Masters / Equivalent Level',
+    MSc: 'Masters / Equivalent Level',
+    MSS: 'Masters / Equivalent Level',
+    MBA: 'Masters / Equivalent Level',
+    PhD: 'Masters / Equivalent Level'
+});
+
+export const normalizeDegreeLevel = (degreeLevel) => (
+    Object.prototype.hasOwnProperty.call(LEGACY_DEGREE_LEVEL_GROUPS, degreeLevel)
+        ? LEGACY_DEGREE_LEVEL_GROUPS[degreeLevel]
+        : degreeLevel
+);
 
 export const STORAGE_KEYS = Object.freeze({
     AUTH_TOKEN: 'ardm_erp_auth_token_v1',

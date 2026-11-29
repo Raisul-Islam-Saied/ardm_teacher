@@ -216,6 +216,28 @@ export const studentApi = {
         return { message: res.data?.message };
     },
 
+    async listDeleted(params = {}) {
+        const res = await axiosClient.get('/students', {
+            params: { ...params, includeDeleted: 'true', status: 'Deleted' }
+        });
+        return res.data?.data?.students || [];
+    },
+
+    async restore(id, payload = {}) {
+        const res = await axiosClient.patch(
+            `/students/${encodeURIComponent(id)}/restore`,
+            payload
+        );
+        return { student: res.data?.data, message: res.data?.message };
+    },
+
+    async permanentDelete(id) {
+        const res = await axiosClient.delete(
+            `/students/${encodeURIComponent(id)}/permanent`
+        );
+        return { message: res.data?.message };
+    },
+
     async publicVerify(studentCode) {
         const res = await axiosClient.get(
             `/students/public/verify/${encodeURIComponent(studentCode)}`

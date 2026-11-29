@@ -28,6 +28,7 @@ const {
     reconcileStudentDay,
     syncClassWorkingDayForDate
 } = require('../services/studentAttendance.service');
+const { resolveK40PunchOwners } = require('../services/k40Identity.service');
 
 // ১. স্পেশাল ইন-টাইম সেট করা
 const setSpecialDateConfig = asyncHandler(async (req, res) => {
@@ -221,12 +222,12 @@ const zkTecoHandshake = (req, res) => {
 
 const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
     const rawBody = typeof req.body === 'string' ? req.body : '';
-    const syncResult = await parseAndSyncRawZKTecoLogs(rawBody, 'ZKTeco_Device');
     let studentSynced = 0;
     const affectedDates = new Set();
     const parsedEntries = [];
+    const rawLines = rawBody.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
 
-    for (const line of rawBody.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)) {
+    for (const line of rawLines) {
         const dateTimeMatch = line.match(/(20\d{2}[/-]\d{1,2}[/-]\d{1,2})[ T,]+(\d{1,2}:\d{2}(?::\d{2})?)/);
         if (!dateTimeMatch) continue;
 
@@ -245,21 +246,21 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
             true
         );
         if (!punchMoment.isValid()) continue;
-        parsedEntries.push({ deviceId, punchMoment });
+        parsedEntries.push({ deviceId, punchMoment, line });
     }
 
     parsedEntries.sort((a, b) => a.punchMoment.valueOf() - b.punchMoment.valueOf());
+    const ownerMap = await resolveK40PunchOwners(parsedEntries.map(({ deviceId }) => deviceId));
+    const teacherLogs = parsedEntries
+        .filter(({ deviceId }) => ownerMap.get(deviceId)?.type === 'teacher')
+        .map(({ line }) => line)
+        .join('\n');
+    const syncResult = await parseAndSyncRawZKTecoLogs(teacherLogs, 'ZKTeco_Device');
 
     for (const { deviceId, punchMoment } of parsedEntries) {
-        const student = await Student.findOne({
-            status: 'Active',
-            isActive: true,
-            $or: [
-                { studentCode: String(deviceId) },
-                { biometricDeviceId: Number(deviceId) }
-            ]
-        }).lean();
-        if (!student) continue;
+        const owner = ownerMap.get(deviceId);
+        if (owner?.type !== 'student') continue;
+        const student = owner.record;
 
         const dayState = await getDayState(punchMoment.format('YYYY-MM-DD'));
         if (dayState.isHoliday) continue;
@@ -321,7 +322,22 @@ const uploadUsbAttendanceLogs = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'পেনড্রাইভের ফাইল (.dat/.txt) অথবা লগ টেক্সট প্রদান করুন!');
     }
 
-    const syncSummary = await parseAndSyncRawZKTecoLogs(rawContent, 'USB_Pendrive_Upload');
+    const rawLines = rawContent.split(/\r?\n/).filter((line) => line.trim());
+    const devicePins = rawLines
+        .map((line) => line.trim().match(/^(\d+)(?=[\s,;\t])/))
+        .filter(Boolean)
+        .map((match) => match[1]);
+    const ownerMap = await resolveK40PunchOwners(devicePins);
+    const teacherLogs = rawLines.filter((line) => {
+        const match = line.trim().match(/^(\d+)(?=[\s,;\t])/);
+        return match && ownerMap.get(match[1])?.type === 'teacher';
+    }).join('\n');
+    const parsedSummary = await parseAndSyncRawZKTecoLogs(teacherLogs, 'USB_Pendrive_Upload');
+    const syncSummary = {
+        ...parsedSummary,
+        totalLinesRead: rawLines.length,
+        skippedOrDuplicateLines: rawLines.length - parsedSummary.newlySyncedPunches
+    };
 
     return res.status(200).json(
         new ApiResponse(

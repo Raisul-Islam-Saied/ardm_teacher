@@ -48,6 +48,10 @@ const DESIGNATION_DETAILS = Object.freeze([
 const DESIGNATIONS = Object.freeze(DESIGNATION_DETAILS.map(d => d.titleEng));
 
 const DEGREE_LEVEL_WEIGHTS = Object.freeze({
+    'SSC / Equivalent Level': 2,
+    'HSC / Equivalent Level': 3,
+    'Graduation / Equivalent Level': 4,
+    'Masters / Equivalent Level': 5,
     'PhD': 6,
     'Masters': 5,
     'Kamil': 5,
@@ -71,6 +75,36 @@ const DEGREE_LEVEL_WEIGHTS = Object.freeze({
     'Eight': 1,
     'Other': 0
 });
+
+const LEGACY_DEGREE_LEVEL_GROUPS = Object.freeze({
+    Dakhil: 'SSC / Equivalent Level',
+    SSC: 'SSC / Equivalent Level',
+    JDC: 'SSC / Equivalent Level',
+    JSC: 'SSC / Equivalent Level',
+    Eight: 'SSC / Equivalent Level',
+    Alim: 'HSC / Equivalent Level',
+    HSC: 'HSC / Equivalent Level',
+    Diploma: 'HSC / Equivalent Level',
+    Fazil: 'Graduation / Equivalent Level',
+    Honours: 'Graduation / Equivalent Level',
+    BA: 'Graduation / Equivalent Level',
+    BSc: 'Graduation / Equivalent Level',
+    BSS: 'Graduation / Equivalent Level',
+    BBA: 'Graduation / Equivalent Level',
+    Kamil: 'Masters / Equivalent Level',
+    Masters: 'Masters / Equivalent Level',
+    MA: 'Masters / Equivalent Level',
+    MSc: 'Masters / Equivalent Level',
+    MSS: 'Masters / Equivalent Level',
+    MBA: 'Masters / Equivalent Level',
+    PhD: 'Masters / Equivalent Level'
+});
+
+const normalizeDegreeLevel = (degreeLevel) => (
+    Object.prototype.hasOwnProperty.call(LEGACY_DEGREE_LEVEL_GROUPS, degreeLevel)
+        ? LEGACY_DEGREE_LEVEL_GROUPS[degreeLevel]
+        : degreeLevel
+);
 
 const ATTENDANCE_STATUS = Object.freeze({
     PRESENT: 'Present',
@@ -168,6 +202,7 @@ module.exports = {
     DESIGNATION_DETAILS,
     DESIGNATIONS,
     DEGREE_LEVEL_WEIGHTS,
+    normalizeDegreeLevel,
     ATTENDANCE_STATUS,
     ATTENDANCE_SOURCES,
     LEAVE_TYPES,

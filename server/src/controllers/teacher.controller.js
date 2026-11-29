@@ -20,6 +20,7 @@ const {
     recalculateAllTeachersRank,
     generateRegistryTokens
 } = require('../services/teacher.service');
+const { assertK40IdentifierAvailable } = require('../services/k40Identity.service');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -134,6 +135,7 @@ const registerTeacher = asyncHandler(async (req, res) => {
     // ১০ সংখ্যার টিচার আইডি ও বায়োমেট্রিক ডিভাইস আইডি অটো-জেনারেশন (যদি না দেওয়া থাকে)
     const finalTeacherCode = teacherCode || await generateTenDigitTeacherId(joiningDate, dateOfBirth, designation);
     const finalBiometricId = biometricDeviceId ? Number(biometricDeviceId) : await getNextAvailableBiometricId();
+    await assertK40IdentifierAvailable(finalBiometricId, 'teacher');
 
     const bioConflict = await Teacher.findOne({
         $or: [{ teacherCode: finalTeacherCode }, { biometricDeviceId: finalBiometricId }]
@@ -206,6 +208,7 @@ const publicSelfRegisterTeacher = asyncHandler(async (req, res) => {
 
     const finalTeacherCode = await generateTenDigitTeacherId(joiningDate, dateOfBirth, designation);
     const finalBiometricId = await getNextAvailableBiometricId();
+    await assertK40IdentifierAvailable(finalBiometricId, 'teacher');
     const { uid, editToken } = generateRegistryTokens();
 
     // পাবলিক রিকোয়েস্টে কঠোর হোয়াইটলিস্টিং (রোল, বেতন, কোটা ইত্যাদি ইনজেকশন ব্লক)
@@ -312,6 +315,7 @@ const approvePendingTeacher = asyncHandler(async (req, res) => {
         if (!Number.isInteger(parsedBioId) || parsedBioId < 1) {
             throw new ApiError(400, 'বায়োমেট্রিক ডিভাইস আইডি অবশ্যই ১ বা তার বেশি পূর্ণসংখ্যা হতে হবে।');
         }
+        await assertK40IdentifierAvailable(parsedBioId, 'teacher', teacher._id);
         const conflict = await Teacher.findOne({
             _id: { $ne: teacher._id },
             biometricDeviceId: parsedBioId

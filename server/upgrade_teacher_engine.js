@@ -57,6 +57,10 @@ const DESIGNATION_DETAILS = Object.freeze([
 const DESIGNATIONS = Object.freeze(DESIGNATION_DETAILS.map(d => d.titleEng));
 
 const DEGREE_LEVEL_WEIGHTS = Object.freeze({
+    'SSC / Equivalent Level': 2,
+    'HSC / Equivalent Level': 3,
+    'Graduation / Equivalent Level': 4,
+    'Masters / Equivalent Level': 5,
     'PhD': 6,
     'Masters': 5,
     'Kamil': 5,
@@ -80,6 +84,35 @@ const DEGREE_LEVEL_WEIGHTS = Object.freeze({
     'Eight': 1,
     'Other': 0
 });
+
+const normalizeDegreeLevel = (degreeLevel) => {
+    const legacyLevels = {
+        Dakhil: 'SSC / Equivalent Level',
+        SSC: 'SSC / Equivalent Level',
+        JDC: 'SSC / Equivalent Level',
+        JSC: 'SSC / Equivalent Level',
+        Eight: 'SSC / Equivalent Level',
+        Alim: 'HSC / Equivalent Level',
+        HSC: 'HSC / Equivalent Level',
+        Diploma: 'HSC / Equivalent Level',
+        Fazil: 'Graduation / Equivalent Level',
+        Honours: 'Graduation / Equivalent Level',
+        BA: 'Graduation / Equivalent Level',
+        BSc: 'Graduation / Equivalent Level',
+        BSS: 'Graduation / Equivalent Level',
+        BBA: 'Graduation / Equivalent Level',
+        Kamil: 'Masters / Equivalent Level',
+        Masters: 'Masters / Equivalent Level',
+        MA: 'Masters / Equivalent Level',
+        MSc: 'Masters / Equivalent Level',
+        MSS: 'Masters / Equivalent Level',
+        MBA: 'Masters / Equivalent Level',
+        PhD: 'Masters / Equivalent Level'
+    };
+    return Object.prototype.hasOwnProperty.call(legacyLevels, degreeLevel)
+        ? legacyLevels[degreeLevel]
+        : degreeLevel;
+};
 
 const ATTENDANCE_STATUS = Object.freeze({
     PRESENT: 'Present',
@@ -140,6 +173,7 @@ module.exports = {
     DESIGNATION_DETAILS,
     DESIGNATIONS,
     DEGREE_LEVEL_WEIGHTS,
+    normalizeDegreeLevel,
     ATTENDANCE_STATUS,
     ATTENDANCE_SOURCES,
     LEAVE_TYPES,
@@ -158,18 +192,21 @@ const {
     BLOOD_GROUPS,
     DESIGNATIONS,
     DESIGNATION_DETAILS,
-    DEGREE_LEVEL_WEIGHTS
+    DEGREE_LEVEL_WEIGHTS,
+    normalizeDegreeLevel
 } = require('../constants/system.constants');
 
 const academicQualificationSchema = new mongoose.Schema({
     degreeLevel: {
         type: String,
         enum: Object.keys(DEGREE_LEVEL_WEIGHTS),
+        set: normalizeDegreeLevel,
         required: [true, 'ডিগ্রির স্তর (যেমন: Kamil, Fazil, Masters, Honours, Alim, Dakhil) উল্লেখ করা আবশ্যক']
     },
     examTitle: { type: String, required: true, trim: true }, // যেমন: কামিল (হাদিস), বি.এসসি (অনার্স)
     majorOrGroup: { type: String, trim: true, default: '' },
     boardOrUniversity: { type: String, required: true, trim: true },
+    registrationNumber: { type: String, trim: true, default: '', maxlength: 50 },
     passingYear: { type: Number, required: true, min: 1960, max: 2050 },
     gpaOrCgpa: { type: Number, required: true, min: 1.0, max: 5.0 },
     scale: { type: Number, enum: [4, 5], default: 5 }

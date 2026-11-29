@@ -216,9 +216,9 @@ export default function useStudentController() {
   };
 
   useEffect(() => {
-    if (currentUser) loadData(true);
+    if (currentUser && pathname === '/') loadData(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser?._id, currentUser?.teacherCode]);
+  }, [currentUser?._id, currentUser?.teacherCode, pathname]);
 
   // হোম পেজে ফিরলে আগের স্ক্রল পজিশন রিস্টোর করা
   useEffect(() => {

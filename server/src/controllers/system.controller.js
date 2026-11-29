@@ -43,6 +43,8 @@ const getPublicPortalSettings = asyncHandler(async (req, res) => {
                 onlyAdminResults: sp.onlyAdminResults ?? true,
                 maintenanceMode: sp.maintenanceMode ?? false,
                 resultPublishTime: sp.resultPublishTime || '2026-08-17T19:30:00+06:00',
+                activeSession: sp.activeSession || 'All',
+                includeInactiveStudents: sp.includeInactiveStudents ?? true,
                 classTeacherPermissions: {
                     ownClass: {
                         add: sp.classTeacherPermissions?.ownClass?.add ?? true,
@@ -76,7 +78,19 @@ const getSystemSettings = asyncHandler(async (req, res) => {
 const updateSystemSettings = asyncHandler(async (req, res) => {
     const current = await SystemSettings.getSettings();
     const curPortal = current.studentPortal || {};
-    const reqPortal = req.body.studentPortal || {};
+    const reqPortal = { ...(req.body.studentPortal || {}) };
+    if (Object.prototype.hasOwnProperty.call(reqPortal, 'activeSession')) {
+        if (typeof reqPortal.activeSession !== 'string') {
+            throw new ApiError(400, 'ডিফল্ট শিক্ষাবর্ষ অবশ্যই টেক্সট হতে হবে।');
+        }
+        reqPortal.activeSession = reqPortal.activeSession.trim() || 'All';
+    }
+    if (
+        Object.prototype.hasOwnProperty.call(reqPortal, 'includeInactiveStudents') &&
+        typeof reqPortal.includeInactiveStudents !== 'boolean'
+    ) {
+        throw new ApiError(400, 'Inactive শিক্ষার্থী দেখানোর সেটিং true অথবা false হতে হবে।');
+    }
     const curClassPerm = curPortal.classTeacherPermissions || {};
     const reqClassPerm = reqPortal.classTeacherPermissions || {};
     const curNotif = current.notificationPolicy || {};

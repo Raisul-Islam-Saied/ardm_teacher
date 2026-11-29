@@ -8,7 +8,7 @@
 
 import academicQualificationOptions from '@/data/academicQualificationOptions.json';
 import { Badge, Button, FormInput, FormSelect } from '@components/ui';
-import { DEGREE_LEVELS } from '@constants/app.constants';
+import { DEGREE_LEVELS, normalizeDegreeLevel } from '@constants/app.constants';
 import {
     calculateLiveRankMetrics,
     toBengaliDigits,
@@ -30,10 +30,10 @@ import {
 } from 'lucide-react';
 
 const ACADEMIC_QUALIFICATION_GROUPS = [
-    { id: 'secondary', titleEng: 'SSC / Equivalent Level', titleBng: 'এসএসসি / দাখিল ও সমমান', levels: ['JDC', 'Dakhil', 'SSC'], defaultLevel: 'Dakhil', optionKey: 'secondary' },
-    { id: 'higher-secondary', titleEng: 'HSC / Equivalent Level', titleBng: 'এইচএসসি / আলিম ও সমমান', levels: ['Alim', 'HSC'], defaultLevel: 'Alim', optionKey: 'higherSecondary' },
-    { id: 'graduation', titleEng: 'Graduation / Equivalent Level', titleBng: 'স্নাতক / ফাজিল ও সমমান', levels: ['Fazil', 'Honours'], defaultLevel: 'Honours', optionKey: 'graduation' },
-    { id: 'post-graduation', titleEng: 'Masters / Equivalent Level', titleBng: 'স্নাতকোত্তর / কামিল ও সমমান', levels: ['Kamil', 'Masters'], defaultLevel: 'Masters', optionKey: 'masters' }
+    { id: 'secondary', titleEng: 'SSC / Equivalent Level', titleBng: 'এসএসসি / দাখিল ও সমমান', levels: ['SSC / Equivalent Level'], defaultLevel: 'SSC / Equivalent Level', optionKey: 'secondary' },
+    { id: 'higher-secondary', titleEng: 'HSC / Equivalent Level', titleBng: 'এইচএসসি / আলিম ও সমমান', levels: ['HSC / Equivalent Level'], defaultLevel: 'HSC / Equivalent Level', optionKey: 'higherSecondary' },
+    { id: 'graduation', titleEng: 'Graduation / Equivalent Level', titleBng: 'স্নাতক / ফাজিল ও সমমান', levels: ['Graduation / Equivalent Level'], defaultLevel: 'Graduation / Equivalent Level', optionKey: 'graduation' },
+    { id: 'post-graduation', titleEng: 'Masters / Equivalent Level', titleBng: 'স্নাতকোত্তর / কামিল ও সমমান', levels: ['Masters / Equivalent Level'], defaultLevel: 'Masters / Equivalent Level', optionKey: 'masters' }
 ];
 
 const ALL_EXAMINATIONS = [
@@ -203,7 +203,9 @@ export default function Step2ParentsAcademic({
     const liveRank = calculateLiveRankMetrics(formData.designation, qualifications);
 
     const qualificationGroups = qualifications.some(
-        (item) => !ACADEMIC_QUALIFICATION_GROUPS.some((group) => group.levels.includes(item.degreeLevel))
+        (item) => !ACADEMIC_QUALIFICATION_GROUPS.some((group) =>
+            group.levels.includes(normalizeDegreeLevel(item.degreeLevel))
+        )
     )
         ? [
             ...ACADEMIC_QUALIFICATION_GROUPS,
@@ -237,6 +239,7 @@ export default function Step2ParentsAcademic({
                 majorOrGroup: '',
                 boardOrUniversity: '',
                 rollNumber: '',
+                registrationNumber: '',
                 passingYear: '',
                 courseDuration: '',
                 resultType: '',
@@ -282,7 +285,7 @@ export default function Step2ParentsAcademic({
                 : {
                     ...item,
                     examTitle: examination.label,
-                    degreeLevel: examination.degreeLevel,
+                    degreeLevel: group.defaultLevel,
                     majorOrGroup: '',
                     courseDuration: degree && degree.weight >= 4 ? item.courseDuration : ''
                 }
@@ -460,8 +463,10 @@ export default function Step2ParentsAcademic({
                             .map((item, index) => ({ item, index }))
                             .filter(({ item }) => (
                                 group.id === 'unassigned'
-                                    ? !ACADEMIC_QUALIFICATION_GROUPS.some((knownGroup) => knownGroup.levels.includes(item.degreeLevel))
-                                    : group.levels.includes(item.degreeLevel)
+                                    ? !ACADEMIC_QUALIFICATION_GROUPS.some((knownGroup) =>
+                                        knownGroup.levels.includes(normalizeDegreeLevel(item.degreeLevel))
+                                    )
+                                    : group.levels.includes(normalizeDegreeLevel(item.degreeLevel))
                             ));
 
                         return (
@@ -509,7 +514,9 @@ export default function Step2ParentsAcademic({
                                             isNumericResult && Number.isFinite(rawGpa) && rawGpa >= 1 && rawGpa <= scaleNum
                                                 ? (scaleNum === 4 ? (rawGpa / 4) * 5 : rawGpa).toFixed(2)
                                                 : '';
-                                        const selectedDegree = DEGREE_LEVELS.find((degree) => degree.key === item.degreeLevel);
+                                        const selectedDegree = DEGREE_LEVELS.find((degree) =>
+                                            degree.key === normalizeDegreeLevel(item.degreeLevel)
+                                        );
                                         const selectedResultValue = isNumericResult
                                             ? `${resultType}_${scaleNum}`
                                             : ['Division', 'Class'].includes(resultType)
@@ -554,6 +561,17 @@ export default function Step2ParentsAcademic({
                                                 value={item.rollNumber}
                                                 onChange={(e) => handleUpdateQualificationRow(item.id, 'rollNumber', toEnglishDigits(e.target.value).slice(0, 50))}
                                                 placeholder="Roll No."
+                                            />
+                                        );
+                                        const registrationField = (
+                                            <FormInput
+                                                key="registration"
+                                                labelEng="Registration No."
+                                                labelBng="রেজিস্ট্রেশন নম্বর"
+                                                variant="erp"
+                                                value={item.registrationNumber || ''}
+                                                onChange={(e) => handleUpdateQualificationRow(item.id, 'registrationNumber', e.target.value.slice(0, 50))}
+                                                placeholder="Registration No."
                                             />
                                         );
                                         const institutionField = (
@@ -687,6 +705,7 @@ export default function Step2ParentsAcademic({
                                                 <div className="grid grid-cols-1 gap-x-5 px-4 pt-4 sm:grid-cols-2">
                                                     {examinationField}
                                                     {isSchoolLevel ? rollField : institutionField}
+                                                    {registrationField}
                                                     {isSchoolLevel ? subjectField : yearField}
                                                     {isSchoolLevel ? institutionField : subjectField}
                                                     {resultField}

@@ -1,31 +1,33 @@
 import {
-    AlertTriangle,
-    Bell,
-    Building2,
-    Calendar,
-    Check,
-    CheckCircle2,
-    ChevronLeft,
-    Clock,
-    DollarSign,
-    GraduationCap,
-    Lock,
-    Mail,
-    MessageSquare,
-    RefreshCw,
-    RotateCcw,
-    Save,
-    Settings,
-    Shield,
-    ShieldAlert,
-    Sparkles,
-    Users,
-    Wallet,
-    Zap
+  AlertTriangle,
+  Bell,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  Clock,
+  DollarSign,
+  GraduationCap,
+  Lock,
+  Mail,
+  MessageSquare,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  Settings,
+  Shield,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Users,
+  Wallet,
+  Zap
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { extractApiErrorMessage } from '../services/axiosClient';
-import { systemSettingsApi } from '../services/studentApiService';
+import { studentApi, systemSettingsApi } from '../services/studentApiService';
 
 const WEEKDAYS = [
   { day: 6, short: 'শনি', full: 'শনিবার' },
@@ -97,6 +99,8 @@ const DEFAULT_SETTINGS = {
     onlyAdminResults: true,
     maintenanceMode: false,
     resultPublishTime: '2026-08-17T19:30:00+06:00',
+    activeSession: 'All',
+    includeInactiveStudents: true,
     classTeacherPermissions: {
       ownClass: { add: true, edit: true, delete: true, export: true },
       otherClass: { add: false, edit: false, delete: false, export: false }
@@ -141,6 +145,8 @@ const mergeWithDefaults = (raw = {}) => {
       onlyAdminResults: sp.onlyAdminResults ?? DEFAULT_SETTINGS.studentPortal.onlyAdminResults,
       maintenanceMode: sp.maintenanceMode ?? DEFAULT_SETTINGS.studentPortal.maintenanceMode,
       resultPublishTime: sp.resultPublishTime || DEFAULT_SETTINGS.studentPortal.resultPublishTime,
+      activeSession: sp.activeSession ?? DEFAULT_SETTINGS.studentPortal.activeSession,
+      includeInactiveStudents: sp.includeInactiveStudents ?? DEFAULT_SETTINGS.studentPortal.includeInactiveStudents,
       classTeacherPermissions: {
         ownClass: {
           ...DEFAULT_SETTINGS.studentPortal.classTeacherPermissions.ownClass,
@@ -306,6 +312,91 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
 
   const isAdmin = ['Admin', 'SuperAdmin'].includes(currentUser?.role);
+  const isSuperAdmin = currentUser?.role === 'SuperAdmin';
+
+  // রিসাইকেল বিন (Deleted Students) স্টেট
+  const [deletedStudents, setDeletedStudents] = useState([]);
+  const [deletedLoading, setDeletedLoading] = useState(false);
+  const [deletedSearch, setDeletedSearch] = useState('');
+  const [actionStudentId, setActionStudentId] = useState(null);
+
+  const fetchDeletedStudents = async () => {
+    setDeletedLoading(true);
+    try {
+      const list = await studentApi.listDeleted();
+      setDeletedStudents(list);
+    } catch (err) {
+      showToast?.(extractApiErrorMessage(err, 'ডিলিটকৃত শিক্ষার্থীর তালিকা লোড করা যায়নি'), 'error');
+    } finally {
+      setDeletedLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin && activeSection === 'recycle_bin') {
+      fetchDeletedStudents();
+    }
+  }, [isAdmin, activeSection]);
+
+  const filteredDeletedStudents = useMemo(() => {
+    if (!deletedSearch.trim()) return deletedStudents;
+    const q = deletedSearch.trim().toLowerCase();
+    return deletedStudents.filter((st) =>
+      String(st.fullNameBng || '').toLowerCase().includes(q) ||
+      String(st.fullNameEng || '').toLowerCase().includes(q) ||
+      String(st.studentCode || '').toLowerCase().includes(q) ||
+      String(st.classBn || '').toLowerCase().includes(q) ||
+      String(st.roll || '').includes(q)
+    );
+  }, [deletedStudents, deletedSearch]);
+
+  const handleRestoreStudent = async (st) => {
+    if (actionStudentId) return;
+    setActionStudentId(st._id);
+    try {
+      const res = await studentApi.restore(st._id);
+      setDeletedStudents((prev) => prev.filter((item) => item._id !== st._id));
+      showToast?.(res?.message || `${st.fullNameBng} সফলভাবে রিস্টোর হয়েছে!`, 'success');
+    } catch (err) {
+      const msg = extractApiErrorMessage(err, 'রিস্টোর করা যায়নি');
+      // রোল সংঘর্ষ হলে নতুন রোল দিয়ে রিস্টোর করার সুযোগ
+      if (err?.response?.status === 409 && msg.includes('রোল')) {
+        const nextRoll = window.prompt(`${msg}\n\nনতুন রোল নম্বর লিখুন (যেমন: ${Number(st.roll || 1) + 1}):`);
+        if (nextRoll && /^\d+$/.test(nextRoll.trim())) {
+          try {
+            const retryRes = await studentApi.restore(st._id, { roll: Number(nextRoll.trim()) });
+            setDeletedStudents((prev) => prev.filter((item) => item._id !== st._id));
+            showToast?.(retryRes?.message || `${st.fullNameBng} নতুন রোলে রিস্টোর হয়েছে!`, 'success');
+          } catch (retryErr) {
+            showToast?.(extractApiErrorMessage(retryErr, 'নতুন রোলে রিস্টোর করা যায়নি'), 'error');
+          }
+        }
+      } else {
+        showToast?.(msg, 'error');
+      }
+    } finally {
+      setActionStudentId(null);
+    }
+  };
+
+  const handlePermanentDeleteStudent = async (st) => {
+    if (!isAdmin || actionStudentId) return;
+    const ok = window.confirm(
+      `সতর্কতা! "${st.fullNameBng}" (ID: ${st.studentCode})-কে ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলতে চান?\nএটি আর কখনোই পুনরুদ্ধার করা যাবে না।`
+    );
+    if (!ok) return;
+
+    setActionStudentId(st._id);
+    try {
+      const res = await studentApi.permanentDelete(st._id);
+      setDeletedStudents((prev) => prev.filter((item) => item._id !== st._id));
+      showToast?.(res?.message || 'স্থায়ীভাবে মুছে ফেলা হয়েছে', 'success');
+    } catch (err) {
+      showToast?.(extractApiErrorMessage(err, 'স্থায়ীভাবে মুছে ফেলা যায়নি'), 'error');
+    } finally {
+      setActionStudentId(null);
+    }
+  };
 
   const fetchSettings = async () => {
     setLoading(true);
@@ -471,6 +562,13 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
       sub: 'মেইনটেন্যান্স ও রোল ম্যাট্রিক্স',
       icon: Shield,
       color: 'text-indigo-500'
+    },
+    {
+      id: 'recycle_bin',
+      label: 'ডিলিটকৃত শিক্ষার্থী',
+      sub: 'রিসাইকেল বিন ও রিস্টোর',
+      icon: Trash2,
+      color: 'text-red-500'
     }
   ];
 
@@ -1468,14 +1566,47 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
                       </div>
                     </div>
 
+                    
+{/* ডাটাবেজ শিক্ষাবর্ষ ও Inactive শিক্ষার্থী কন্ট্রোল */}
+                    <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-3.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-black text-indigo-950">
+                            ডিফল্ট শিক্ষাবর্ষ (Active Session)
+                          </p>
+                          <p className="text-[11px] font-semibold text-indigo-700/80 mt-0.5">
+                            ডাটাবেজ থেকে কোন শিক্ষাবর্ষের শিক্ষার্থীরা ড্যাশবোর্ডে দেখাবে তা নির্ধারণ করুন
+                          </p>
+                        </div>
+                        <select
+                          value={form.studentPortal.activeSession || 'All'}
+                          onChange={(e) => setPortal('activeSession', e.target.value)}
+                          className="px-4 py-2.5 rounded-xl bg-white border border-indigo-300 focus:border-[#060D1F] text-xs font-black text-slate-900 outline-none shrink-0"
+                        >
+                          <option value="All">সকল শিক্ষাবর্ষ (All Sessions)</option>
+                          {['2025', '2026', '2027', '2028', '2029'].map((yr) => (
+                            <option key={yr} value={yr}>শিক্ষাবর্ষ {yr}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <SettingToggleRow
+                        icon={Users}
+                        title="নিষ্ক্রিয় (Inactive) শিক্ষার্থী দেখান"
+                        description="বন্ধ করলে ডাটাবেজ থেকে Inactive স্ট্যাটাসের শিক্ষার্থীরা ড্যাশবোর্ডের তালিকায় আসবে না"
+                        checked={form.studentPortal.includeInactiveStudents}
+                        onChange={(v) => setPortal('includeInactiveStudents', v)}
+                        tone="indigo"
+                      />
+                    </div>
+
                     <SettingToggleRow
                       icon={Lock}
                       title="শুধুমাত্র অ্যাডমিন ফলাফল দেখতে পারবেন (Only Admin Results)"
-                      description="ফলাফল সম্পূর্ণ চূড়ান্ত না হওয়া পর্যন্ত পাবলিক রেজাল্ট পেজ সুরক্ষিত রাখুন"
+                      description="ফলাফল সম্পূর্ণ চূড়ান্ত না হওয়া পর্যন্ত পাবলিক রেজাল্ট পেজ সুরক্ষিত রাখুন"
                       checked={form.studentPortal.onlyAdminResults}
                       onChange={(v) => setPortal('onlyAdminResults', v)}
                     />
-
                     <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80">
                       <label className="block text-xs font-black text-slate-700 mb-1">
                         ফলাফল প্রকাশের নির্ধারিত তারিখ ও সময় (Result Publish Timer)
@@ -1556,6 +1687,142 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
                       </table>
                     </div>
                   </div>
+                </div>
+              )}
+            {/* ==================== 7. RECYCLE BIN (DELETED STUDENTS) ==================== */}
+              {activeSection === 'recycle_bin' && (
+                <div className="bg-white rounded-[28px] p-5 lg:p-7 shadow-[0_8px_30px_rgba(6,13,31,0.055)] border border-slate-200/70 space-y-5">
+                  <SectionHeader
+                    icon={Trash2}
+                    badge="Recycle Bin · Safe Recovery"
+                    title="ডিলিটকৃত শিক্ষার্থী ও রিস্টোর"
+                    subtitle="ভুলবশত ডিলিট হওয়া শিক্ষার্থীদের তালিকা দেখুন এবং এক ক্লিকে পুনরায় সক্রিয় (Active) করুন"
+                    accent="from-red-700 to-rose-950"
+                  />
+
+                  {/* Search & Refresh Toolbar */}
+                  <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                    <div className="relative flex-1">
+                      <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={deletedSearch}
+                        onChange={(e) => setDeletedSearch(e.target.value)}
+                        placeholder="নাম, আইডি, শ্রেণি বা রোল দিয়ে খুঁজুন..."
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#060D1F] text-xs font-bold text-slate-800 outline-none transition"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="px-3 py-2 rounded-xl bg-red-50 border border-red-200/80 text-xs font-black text-red-700">
+                        মোট: {deletedStudents.length} জন
+                      </span>
+                      <button
+                        type="button"
+                        onClick={fetchDeletedStudents}
+                        disabled={deletedLoading}
+                        className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition"
+                        title="তালিকা রিফ্রেশ করুন"
+                      >
+                        <RefreshCw size={16} className={deletedLoading ? 'animate-spin' : ''} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* List Body */}
+                  {deletedLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-20 rounded-2xl bg-slate-100 animate-pulse" />
+                      ))}
+                    </div>
+                  ) : filteredDeletedStudents.length === 0 ? (
+                    <div className="py-14 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                        <Trash2 size={22} />
+                      </div>
+                      <p className="text-sm font-black text-slate-700">
+                        {deletedSearch ? 'এই অনুসন্ধানে কোনো ডিলিটকৃত শিক্ষার্থী নেই' : 'রিসাইকেল বিন খালি'}
+                      </p>
+                      <p className="text-[11px] font-semibold text-slate-400 mt-1">
+                        বর্তমানে কোনো ডিলিট করা শিক্ষার্থীর রেকর্ড নেই।
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredDeletedStudents.map((st) => {
+                        const isBusy = actionStudentId === st._id;
+                        return (
+                          <div
+                            key={st._id}
+                            className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-200 border border-slate-200 shrink-0 flex items-center justify-center">
+                                {st.profilePicture?.url ? (
+                                  <img
+                                    src={st.profilePicture.url}
+                                    alt={st.fullNameBng}
+                                    className="w-full h-full object-cover grayscale"
+                                  />
+                                ) : (
+                                  <span className="text-sm font-black text-slate-500">{st.roll || '#'}</span>
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="text-sm font-black text-slate-900 truncate">
+                                    {st.fullNameBng || st.fullNameEng}
+                                  </p>
+                                  <span className="px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700 font-mono text-[10px] font-bold">
+                                    {st.studentCode}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] font-bold text-slate-500 mt-0.5">
+                                  {st.classBn} · রোল {st.roll} · সেশন {st.session}
+                                  {st.updatedAt && (
+                                    <span className="text-slate-400 ml-1.5">
+                                      · ডিলিট: {new Date(st.updatedAt).toLocaleDateString('bn-BD')}
+                                    </span>
+                                  )}
+                                </p>
+                                {st.statusReason && (
+                                  <p className="text-[11px] font-semibold text-red-600/90 mt-1 truncate">
+                                    কারণ: {st.statusReason}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                disabled={Boolean(actionStudentId)}
+                                onClick={() => handleRestoreStudent(st)}
+                                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition disabled:opacity-50"
+                              >
+                                <RotateCcw size={14} className={isBusy ? 'animate-spin' : ''} />
+                                <span>{isBusy ? 'প্রসেসিং...' : 'রিস্টোর করুন'}</span>
+                              </button>
+
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  disabled={Boolean(actionStudentId)}
+                                  onClick={() => handlePermanentDeleteStudent(st)}
+                                  title="ডাটাবেজ থেকে স্থায়ীভাবে মুছুন"
+                                  className="px-3 py-2.5 rounded-xl bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 text-xs font-black flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+                                >
+                                  <Trash2 size={14} />
+                                  <span>স্থায়ী ডিলিট</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </main>

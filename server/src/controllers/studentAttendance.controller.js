@@ -19,6 +19,7 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { ROLES } = require('../constants/system.constants');
+const { resolveK40PunchOwners } = require('../services/k40Identity.service');
 
 const usbUpload = multer({
     storage: multer.memoryStorage(),
@@ -481,20 +482,17 @@ const uploadStudentUsbAttendance = asyncHandler(async (req, res) => {
         parsedEntries.push({ deviceOrCode: String(deviceOrCode), punchMoment });
     }
     parsedEntries.sort((a, b) => a.punchMoment.valueOf() - b.punchMoment.valueOf());
+    const ownerMap = await resolveK40PunchOwners(
+        parsedEntries.map(({ deviceOrCode }) => deviceOrCode)
+    );
 
     for (const { deviceOrCode, punchMoment } of parsedEntries) {
-        const student = await Student.findOne({
-            status: 'Active',
-            isActive: true,
-            $or: [
-                { studentCode: String(deviceOrCode) },
-                { biometricDeviceId: Number(deviceOrCode) }
-            ]
-        }).lean();
-        if (!student) {
+        const owner = ownerMap.get(deviceOrCode);
+        if (owner?.type !== 'student') {
             skipped++;
             continue;
         }
+        const student = owner.record;
 
         const dayState = await getDayState(punchMoment.format('YYYY-MM-DD'));
         if (dayState.isHoliday) {

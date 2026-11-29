@@ -85,7 +85,8 @@ const StudentAttendanceDetailView = () => {
   const navigate = useNavigate();
 
   const isLoggedIn = Boolean(getStoredAuthToken() && getStoredAuthUser());
-  const isPublicMode = !isLoggedIn;
+  // লগইন থাকুক বা না থাকুক, studentCode দিয়ে সরাসরি সিঙ্গেল-কল পাবলিক API থেকেই নির্ভুল ডাটা লোড হবে
+  const isPublicMode = true;
 
   const todayStr = getDhakaToday();
   const nowYear = Number(todayStr.slice(0, 4));
@@ -444,25 +445,19 @@ const StudentAttendanceDetailView = () => {
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_4px_20px_rgba(6,13,31,0.05)]">
         <div className="max-w-6xl mx-auto px-4 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            {isPublicMode ? (
-              <div className="w-9 h-9 rounded-xl bg-[#060D1F] text-[#D4A843] flex items-center justify-center font-black text-sm shrink-0">
-                A
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate(`/students/${student.studentCode}`)}
-                className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 active:scale-95 transition shrink-0"
-              >
-                <ChevronLeft size={20} />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate(isLoggedIn ? `/students/${student.studentCode}` : `/${student.studentCode}`)}
+              className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 active:scale-95 transition shrink-0"
+            >
+              <ChevronLeft size={20} />
+            </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-sm sm:text-base font-black text-slate-900 truncate">
                   {student.fullNameBng || student.fullNameEng} — হাজিরা বিবরণী
                 </h1>
-                {isPublicMode && (
+                {!isLoggedIn && (
                   <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                     <Globe size={10} /> অভিভাবক ভিউ
                   </span>
