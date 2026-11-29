@@ -32,7 +32,8 @@ const {
     reconcileStudentAttendance,
     setStudentClassWorkingDay,
     getStudentAttendanceRangeReport,
-    getStudentMonthlyAttendance
+    getStudentMonthlyAttendance,
+    getPublicStudentAttendance
 } = require('../controllers/studentAttendance.controller');
 
 // পেনড্রাইভের .dat / .txt ফাইল রিড করার জন্য মেমোরি স্টোরেজ
@@ -43,11 +44,13 @@ const studentPunchAuth = (req, res, next) => {
     const configuredSecret = process.env.BIOMETRIC_DEVICE_SECRET || process.env.ADMS_SECRET;
     const providedSecret = req.get('x-device-secret');
     if (configuredSecret && providedSecret && providedSecret === configuredSecret) return next();
-    return protect(req, res, () =>
-        restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, next)
-    );
+    return protect(req, res, (err) => {
+        if (err) return next(err);
+        return restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, next);
+    });
 };
 router.post('/student-punch', studentPunchAuth, recordStudentPunch);
+router.get('/students/public/:studentCode', getPublicStudentAttendance);
 
 router.use(protect);
 router.get('/daily', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getDailyAttendance);

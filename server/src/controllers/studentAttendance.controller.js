@@ -90,6 +90,11 @@ const getStudentDailyAttendance = asyncHandler(async (req, res) => {
         date
     }).lean();
     const recordMap = new Map(records.map((record) => [String(record.studentId), record]));
+    const classWorkingDays = await StudentClassWorkingDay.find({ date }).lean();
+    const classWorkingDayMap = new Map(classWorkingDays.map((record) => [
+        normalizeClassBn(record.classBn),
+        record
+    ]));
     const now = moment.tz('Asia/Dhaka');
     const cutoffReached = target.isSame(now, 'day')
         ? ((now.hours() * 60) + now.minutes()) >= ((dayState.policy.absentAfterTime.split(':')[0] * 60) + Number(dayState.policy.absentAfterTime.split(':')[1]))
@@ -103,7 +108,12 @@ const getStudentDailyAttendance = asyncHandler(async (req, res) => {
         if (dayState.isHoliday) {
             status = 'Holiday';
             remarks = dayState.specialDate?.title || 'সাপ্তাহিক/ঘোষিত ছুটি';
-        } else if (!record && cutoffReached && dayState.policy.autoAbsentEnabled) {
+        } else if (
+            !record &&
+            cutoffReached &&
+            dayState.policy.autoAbsentEnabled &&
+            classWorkingDayMap.get(normalizeClassBn(student.classBn))?.status !== 'CLOSED'
+        ) {
             status = 'Absent';
             remarks = 'নির্ধারিত সময় অতিক্রম করায় স্বয়ংক্রিয় Absent';
         }
@@ -115,7 +125,6 @@ const getStudentDailyAttendance = asyncHandler(async (req, res) => {
             fullNameBng: student.fullNameBng,
             fullNameEng: student.fullNameEng,
             dateOfBirth: student.dateOfBirth || null,
-            admissionDate: student.admissionDate || null,
             admissionDate: student.admissionDate || null,
             gender: student.gender || null,
             bloodGroup: student.bloodGroup || null,
@@ -647,7 +656,7 @@ const getStudentAttendanceRangeReport = asyncHandler(async (req, res) => {
     }
 
     const students = await Student.find(studentQuery)
-        .select('studentCode uid fullNameBng fullNameEng dateOfBirth gender bloodGroup session classBn classEn classOrder roll group biometricDeviceId phone status fathersNameBng fathersNameEng mothersNameBng mothersNameEng profilePicture')
+        .select('studentCode uid fullNameBng fullNameEng dateOfBirth admissionDate gender bloodGroup session classBn classEn classOrder roll group biometricDeviceId phone status fathersNameBng fathersNameEng mothersNameBng mothersNameEng profilePicture')
         .sort({ classBn: 1, classOrder: 1, roll: 1, studentCode: 1 })
         .lean();
     if (!students.length) throw new ApiError(404, 'শর্তমতো কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।');
@@ -768,6 +777,7 @@ const getStudentAttendanceRangeReport = asyncHandler(async (req, res) => {
             fullNameBng: student.fullNameBng,
             fullNameEng: student.fullNameEng,
             dateOfBirth: student.dateOfBirth || null,
+            admissionDate: student.admissionDate || null,
             gender: student.gender || null,
             bloodGroup: student.bloodGroup || null,
             session: student.session,
@@ -1014,6 +1024,174 @@ const getStudentMonthlyAttendance = asyncHandler(async (req, res) => {
     }));
 });
 
+const buildPublicMonthBlock = ({ year, month, attendanceMap, specialDateMap, weekendDays, todayIso }) => {
+    const monthStart = moment.tz(`${year}-${String(month).padStart(2, '0')}-01`, 'Asia/Dhaka');
+    const daysInMonth = monthStart.daysInMonth();
+    const daily = [];
+    let present = 0;
+    let absent = 0;
+    let holiday = 0;
+    let unmarked = 0;
+    let workingDays = 0;
+    let holidayDays = 0;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateIso = monthStart.clone().date(day).format('YYYY-MM-DD');
+        const specialDate = specialDateMap.get(dateIso);
+        const targetMoment = moment.tz(dateIso, 'YYYY-MM-DD', 'Asia/Dhaka');
+        const configuredWeekend = weekendDays.includes(targetMoment.day()) && !specialDate;
+        const isHoliday = specialDate ? Boolean(specialDate.isHoliday) : configuredWeekend;
+
+        if (isHoliday) holidayDays++;
+        else if (dateIso <= todayIso) workingDays++;
+
+        const rec = attendanceMap.get(dateIso);
+        const status = isHoliday ? 'Holiday' : (rec?.status || 'Unmarked');
+
+        if (status === 'Present') present++;
+        else if (status === 'Absent') absent++;
+        else if (status === 'Holiday') holiday++;
+        else unmarked++;
+
+        daily.push({
+            date: dateIso,
+            status,
+            punchTime: rec?.punchTime || null,
+            isManuallyEdited: Boolean(rec?.isManuallyEdited)
+        });
+    }
+
+    return {
+        month,
+        year,
+        workingDays,
+        holidayDays,
+        record: { present, absent, holiday, unmarked, daily }
+    };
+};
+
+const getPublicStudentAttendance = asyncHandler(async (req, res) => {
+    const rawCode = String(req.params.studentCode || '').trim();
+    if (!rawCode || !/^[A-Za-z0-9_-]{4,24}$/.test(rawCode)) {
+        throw new ApiError(400, 'সঠিক স্টুডেন্ট আইডি প্রদান করুন।');
+    }
+
+    const student = await Student.findOne({ studentCode: rawCode })
+        .select('_id studentCode fullNameBng fullNameEng classBn classEn roll session profilePicture status')
+        .lean();
+
+    if (!student) {
+        throw new ApiError(404, 'এই আইডিতে কোনো শিক্ষার্থী পাওয়া যায়নি।');
+    }
+
+    const now = moment.tz('Asia/Dhaka');
+    const todayIso = now.format('YYYY-MM-DD');
+    const mode = req.query.mode === 'yearly' ? 'yearly' : 'monthly';
+    const year = Math.min(2100, Math.max(2020, Number(req.query.year) || now.year()));
+    const month = Math.min(12, Math.max(1, Number(req.query.month) || (now.month() + 1)));
+
+    const startDate = mode === 'yearly'
+        ? `${year}-01-01`
+        : `${year}-${String(month).padStart(2, '0')}-01`;
+    const endDate = mode === 'yearly'
+        ? `${year}-12-31`
+        : moment.tz(`${year}-${String(month).padStart(2, '0')}-01`, 'Asia/Dhaka').endOf('month').format('YYYY-MM-DD');
+
+    const [rangeLogs, todayLog, todayDayState, todayClassWorkingDay, specialDates, policy] = await Promise.all([
+        StudentAttendance.find({
+            studentId: student._id,
+            date: { $gte: startDate, $lte: endDate }
+        })
+            .select('date status punchTime isManuallyEdited')
+            .lean(),
+        StudentAttendance.findOne({
+            studentId: student._id,
+            date: todayIso
+        })
+            .select('date status punchTime isManuallyEdited')
+            .lean(),
+        getDayState(todayIso),
+        StudentClassWorkingDay.findOne({
+            date: todayIso,
+            classBn: normalizeClassBn(student.classBn)
+        }).lean(),
+        SpecialDate.find({
+            date: { $gte: startDate, $lte: endDate }
+        })
+            .select('date title isHoliday')
+            .lean(),
+        getStudentAttendancePolicy()
+    ]);
+
+    const attendanceMap = new Map(rangeLogs.map((log) => [log.date, log]));
+    const specialDateMap = new Map(specialDates.map((sd) => [sd.date, sd]));
+    const weekendDays = Array.isArray(policy?.weekendDays) ? policy.weekendDays : [5];
+
+    // আজকের লাইভ স্ট্যাটাস (ডেইলি কন্ট্রোলারের সাথে ১০০% সামঞ্জস্যপূর্ণ)
+    const [cutH, cutM] = String(todayDayState.policy.absentAfterTime || '09:30').split(':').map(Number);
+    const cutoffReached = ((now.hours() * 60) + now.minutes()) >= ((cutH * 60) + cutM);
+
+    let todayStatus = todayLog?.status || 'Unmarked';
+    if (todayDayState.isHoliday) {
+        todayStatus = 'Holiday';
+    } else if (
+        !todayLog &&
+        cutoffReached &&
+        todayDayState.policy.autoAbsentEnabled &&
+        todayClassWorkingDay?.status !== 'CLOSED'
+    ) {
+        todayStatus = 'Absent';
+    }
+
+    const today = {
+        date: todayIso,
+        status: todayStatus,
+        punchTime: todayLog?.punchTime || null,
+        isHoliday: todayDayState.isHoliday,
+        holidayTitle: todayDayState.specialDate?.title || (todayDayState.isHoliday ? 'সাপ্তাহিক ছুটি' : '')
+    };
+
+    const safeStudent = {
+        studentCode: student.studentCode,
+        fullNameBng: student.fullNameBng || '',
+        fullNameEng: student.fullNameEng || '',
+        classBn: student.classBn || '',
+        classEn: student.classEn || '',
+        roll: student.roll ?? '',
+        session: student.session || '',
+        photoUrl: student.profilePicture?.url || ''
+    };
+
+    if (mode === 'yearly') {
+        const months = [];
+        for (let m = 1; m <= 12; m++) {
+            months.push(
+                buildPublicMonthBlock({ year, month: m, attendanceMap, specialDateMap, weekendDays, todayIso })
+            );
+        }
+        return res.status(200).json(new ApiResponse(200, 'শিক্ষার্থীর বার্ষিক হাজিরা (পাবলিক)', {
+            mode: 'yearly',
+            year,
+            student: safeStudent,
+            today,
+            months
+        }));
+    }
+
+    const monthly = buildPublicMonthBlock({ year, month, attendanceMap, specialDateMap, weekendDays, todayIso });
+
+    return res.status(200).json(new ApiResponse(200, 'শিক্ষার্থীর মাসিক হাজিরা (পাবলিক)', {
+        mode: 'monthly',
+        student: safeStudent,
+        today,
+        month: monthly.month,
+        year: monthly.year,
+        workingDays: monthly.workingDays,
+        holidayDays: monthly.holidayDays,
+        record: monthly.record
+    }));
+});
+
 module.exports = {
     usbUpload,
     getStudentDailyAttendance,
@@ -1024,5 +1202,6 @@ module.exports = {
     reconcileStudentAttendance,
     setStudentClassWorkingDay,
     getStudentAttendanceRangeReport,
-    getStudentMonthlyAttendance
+    getStudentMonthlyAttendance,
+    getPublicStudentAttendance
 };

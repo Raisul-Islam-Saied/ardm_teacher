@@ -61,7 +61,7 @@ app.use(
 
 app.use(express.json({ limit: '50kb' }));
 app.use(express.urlencoded({ extended: true, limit: '50kb' }));
-app.use(express.text({ type: ['text/plain', 'application/octet-stream'], limit: '200kb' }));
+app.use(express.text({ type: ['text/plain', 'application/octet-stream'], limit: '5mb' }));
 app.use(cookieParser());
 app.use(mongoSanitize());
 app.use(hpp());

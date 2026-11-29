@@ -10,6 +10,7 @@ import {
   Copy,
   FileText,
   Filter,
+  Fingerprint,
   GraduationCap,
   Home,
   IdCard,
@@ -19,6 +20,7 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Settings,
   Sparkles,
   User,
   UserPlus,
@@ -26,7 +28,7 @@ import {
   X
 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import AdvancedFilter from './AdvancedFilter';
 import { CLASS_ORDER, CONFIG } from "./config/systemConfig";
 import useStudentController from "./controllers/useStudentController";
@@ -34,10 +36,12 @@ import ImageViewer from './ImageViewer';
 import { canCreateStudent, canEditStudent } from './models/studentModel';
 import PdfExportModal from './PdfExportModal';
 import { systemSettingsApi } from './services/studentApiService';
+import BulkPromotionView from "./views/BulkPromotionView";
 import DetailView from "./views/DetailView";
 import FullForm from "./views/FullForm";
 import LoginView from "./views/LoginView";
-import BulkPromotionView from "./views/BulkPromotionView";
+import SettingsView from "./views/SettingsView";
+import StudentAttendanceView from "./views/StudentAttendanceView";
 import TeacherProfileView from "./views/TeacherProfileView";
 import {
   AnimatedCount,
@@ -51,6 +55,9 @@ import {
 
 const Index = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isSettingsRoute = location.pathname === '/settings';
+  const isAttendanceRoute = location.pathname === '/attendance';
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
 
   const {
@@ -71,6 +78,7 @@ const Index = () => {
   } = useStudentController();
 
   const canAddStudent = canCreateStudent(currentUser, null, portalSettings);
+  const canAccessAttendance = ['Admin', 'SuperAdmin'].includes(currentUser?.role) || Boolean(currentUser?.assignedClass || currentUser?.classBn);
   const canAccessFormRoute = isEdit
     ? (!detailData || canEditStudent(currentUser, detailData, portalSettings))
     : canAddStudent;
@@ -92,6 +100,18 @@ const Index = () => {
 
   // নিচের ৩-বার মেনুর ভাসমান আইটেমসমূহ (ভবিষ্যতে এখানে আরও যোগ করা যাবে)
   const floatingMenuItems = [
+    ...(canAccessAttendance
+      ? [
+          {
+            id: 'attendance',
+            label: 'হাজিরা (Attendance)',
+            subLabel: 'দৈনিক, বাল্ক, মাসিক ও রিপোর্ট',
+            icon: Fingerprint,
+            iconBg: 'bg-teal-500/15 text-teal-300 border-teal-400/30',
+            path: '/attendance'
+          }
+        ]
+      : []),
     {
       id: 'result',
       label: 'ফলাফল (Result)',
@@ -117,6 +137,14 @@ const Index = () => {
             icon: Layers,
             iconBg: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
             path: '/promote'
+          },
+          {
+            id: 'settings',
+            label: 'সেটিংস (Settings)',
+            subLabel: 'হাজিরা, বেতন, SMS ও পোর্টাল পলিসি',
+            icon: Settings,
+            iconBg: 'bg-amber-500/15 text-[#F7E09A] border-[#D4A843]/40',
+            path: '/settings'
           }
         ]
       : [])
@@ -183,7 +211,7 @@ const Index = () => {
       )}
 
       {/* ==================== ROUTE: / (HOME DASHBOARD) ==================== */}
-      {tab === 'home' && !studentId && (
+      {tab === 'home' && !studentId && !isSettingsRoute && !isAttendanceRoute && (
         <>
           <PremiumStyles />
 
@@ -230,6 +258,14 @@ const Index = () => {
                     <UserPlus size={14} /> নতুন ভর্তি
                   </button>
                 )}
+                {canAccessAttendance && (
+                  <button
+                    onClick={() => navigate('/attendance')}
+                    className="px-4 py-2 rounded-xl text-teal-700 hover:bg-teal-50 text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <Fingerprint size={14} /> হাজিরা
+                  </button>
+                )}
                 <button
                   onClick={() => navigate('/result')}
                   className="px-4 py-2 rounded-xl text-amber-700 hover:bg-amber-50 text-xs font-black flex items-center gap-1.5 transition"
@@ -243,12 +279,20 @@ const Index = () => {
                   <GraduationCap size={14} /> শিক্ষক
                 </button>
                 {currentUser?.role === 'Admin' && (
-                  <button
-                    onClick={() => navigate('/promote')}
-                    className="px-4 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 text-xs font-black flex items-center gap-1.5 transition"
-                  >
-                    <Layers size={14} /> প্রমোশন
-                  </button>
+                  <>
+                    <button
+                      onClick={() => navigate('/promote')}
+                      className="px-4 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 text-xs font-black flex items-center gap-1.5 transition"
+                    >
+                      <Layers size={14} /> প্রমোশন
+                    </button>
+                    <button
+                      onClick={() => navigate('/settings')}
+                      className="px-4 py-2 rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-800 text-xs font-black flex items-center gap-1.5 transition"
+                    >
+                      <Settings size={14} /> সেটিংস
+                    </button>
+                  </>
                 )}
               </nav>
 
@@ -578,8 +622,26 @@ const Index = () => {
         />
       )}
 
+      {/* ==================== ROUTE: /attendance ==================== */}
+      {isAttendanceRoute && (
+        <StudentAttendanceView
+          currentUser={currentUser}
+          showToast={showToast}
+          onBack={() => navigate('/')}
+        />
+      )}
+
+      {/* ==================== ROUTE: /settings ==================== */}
+      {isSettingsRoute && (
+        <SettingsView
+          currentUser={currentUser}
+          showToast={showToast}
+          onBack={() => navigate('/')}
+        />
+      )}
+
       {/* ==================== ROUTE: /promote ==================== */}
-      {tab === 'promote' && (
+      {tab === 'promote' && !isSettingsRoute && (
         <BulkPromotionView
           students={students}
           currentUser={currentUser}
@@ -770,7 +832,7 @@ const Index = () => {
       )}
 
       {/* ==================== MOBILE BOTTOM NAV (Hidden on Desktop) ==================== */}
-      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && (
+      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAttendanceRoute && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 h-20 px-6 flex justify-between items-end pb-3 z-40 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
           <NavTab
             icon={Home}
