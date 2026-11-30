@@ -31,7 +31,7 @@ const ResultTimer = ({targetDate}) => {
   "Secure connection verified...",
   "Play Group records syncing...",
   "Nursery attendance checking...",
-  "KG student data updated...",
+  "Class student data updated...",
   "Class 1-3 records loading...",
   "Class 4-5 results merging...",
   "Class 6-8 marks verifying...",

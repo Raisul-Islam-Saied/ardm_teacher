@@ -79,7 +79,7 @@ const getTeacherSheetPrefix = (user) => {
     if (!studentClass) {
         throw new ApiError(403, 'আপনার অ্যাকাউন্টে কোনো শ্রেণি বরাদ্দ নেই।');
     }
-    const className = ['Play', 'Nursery', 'KG'].includes(studentClass.classEn)
+    const className = ['Play', 'Nursery'].includes(studentClass.classEn)
         ? studentClass.classEn
         : `Class ${studentClass.classEn}`;
     return `[${className}]`;

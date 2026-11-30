@@ -69,7 +69,7 @@ const getAutoNextClass = (cls) => {
 const normalizeCsvClass = (raw) => {
   const v = String(raw || '').trim();
   const mapEn = {
-    play: 'প্লে', nursery: 'নার্সারি', kg: 'কেজি',
+    play: 'প্লে', nursery: 'নার্সারি',
     one: '১ম', 'class one': '১ম', '1': '১ম',
     two: '২য়', 'class two': '২য়', '2': '২য়',
     three: '৩য়', 'class three': '৩য়', '3': '৩য়',

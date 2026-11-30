@@ -1,20 +1,34 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { getPortalSettings } from "./config/systemConfig";
-import Index from "./Index";
-import Info from "./info";
-import Mantainance from "./Mantainance";
-import Result from "./Result";
-import ResultAnalysisDashboard from "./ResultAnalysisDashboard";
 import { getStoredAuthUser } from "./services/axiosClient";
 import { systemSettingsApi } from "./services/studentApiService";
-import TopperFinder from "./TopperFinder";
-import PasswordRecoveryView from "./views/PasswordRecoveryView";
-import TeacherAssignClassView from "./views/TeacherAssignClassView";
-import TeacherDirectoryView from "./views/TeacherDirectoryView";
-import TeacherProfileDetailView from "./views/TeacherProfileDetailView";
-import StudentAttendanceDetailView from "./views/StudentAttendanceDetailView";
-import TeacherAttendanceDetailView from "./views/TeacherAttendanceDetailView";
+
+const Index = lazy(() => import("./Index"));
+const Info = lazy(() => import("./info"));
+const Mantainance = lazy(() => import("./Mantainance"));
+const Result = lazy(() => import("./Result"));
+const ResultAnalysisDashboard = lazy(() => import("./ResultAnalysisDashboard"));
+const TopperFinder = lazy(() => import("./TopperFinder"));
+const PasswordRecoveryView = lazy(() => import("./views/PasswordRecoveryView"));
+const TeacherAssignClassView = lazy(() => import("./views/TeacherAssignClassView"));
+const TeacherDirectoryView = lazy(() => import("./views/TeacherDirectoryView"));
+const TeacherProfileDetailView = lazy(() => import("./views/TeacherProfileDetailView"));
+const StudentAttendanceDetailView = lazy(() => import("./views/StudentAttendanceDetailView"));
+const TeacherAttendanceDetailView = lazy(() => import("./views/TeacherAttendanceDetailView"));
+
+const PageLoading = () => (
+  <div className="min-h-screen flex items-center justify-center" role="status" aria-live="polite">
+    লোড হচ্ছে...
+  </div>
+);
+
+const withSuspense = (Component) => (
+  <Suspense fallback={<PageLoading />}>
+    <Component />
+  </Suspense>
+);
+
 function App() {
   const [maintenanceMode, setMaintenanceMode] = useState(
     () => Boolean(getPortalSettings().maintenanceMode)
@@ -45,7 +59,7 @@ function App() {
   const isSettingsPath = window.location.pathname === "/settings";
 
   if (maintenanceMode && !isAdminBypass && !isSettingsPath) {
-    return <Mantainance />;
+    return withSuspense(Mantainance);
   }
 
   return (
@@ -56,30 +70,30 @@ function App() {
         </div>
       )}
       <Routes>
-        <Route path="/" element={<Index />} />
-        <Route path="/profile" element={<Index />} />
-        <Route path="/promote" element={<Index />} />
-        <Route path="/settings" element={<Index />} />
-        <Route path="/attendance" element={<Index />} />
-        <Route path="/teacher/attendance" element={<Index />} />
-        <Route path="/search" element={<Index />} />
-        <Route path="/admission" element={<Index />} />
-        <Route path="/admission/:step" element={<Index />} />
-        <Route path="/students/:studentId/attendance" element={<StudentAttendanceDetailView />} />
-        <Route path="/students/:studentId" element={<Index />} />
-        <Route path="/students/:studentId/edit" element={<Index />} />
-        <Route path="/students/:studentId/edit/:step" element={<Index />} />
-        <Route path="/password-recovery" element={<PasswordRecoveryView />} />
+        <Route path="/" element={withSuspense(Index)} />
+        <Route path="/profile" element={withSuspense(Index)} />
+        <Route path="/promote" element={withSuspense(Index)} />
+        <Route path="/settings" element={withSuspense(Index)} />
+        <Route path="/attendance" element={withSuspense(Index)} />
+        <Route path="/teacher/attendance" element={withSuspense(Index)} />
+        <Route path="/search" element={withSuspense(Index)} />
+        <Route path="/admission" element={withSuspense(Index)} />
+        <Route path="/admission/:step" element={withSuspense(Index)} />
+        <Route path="/students/:studentId/attendance" element={withSuspense(StudentAttendanceDetailView)} />
+        <Route path="/students/:studentId" element={withSuspense(Index)} />
+        <Route path="/students/:studentId/edit" element={withSuspense(Index)} />
+        <Route path="/students/:studentId/edit/:step" element={withSuspense(Index)} />
+        <Route path="/password-recovery" element={withSuspense(PasswordRecoveryView)} />
 
-        <Route path="/student" element={<Info />} />
-        <Route path="/result" element={<Result />} />
-        <Route path="/teacher" element={<TeacherDirectoryView />} />
-        <Route path="/teacher/assign-class" element={<TeacherAssignClassView />} />
-        <Route path="/teacher/:id/attendance" element={<TeacherAttendanceDetailView />} />
-        <Route path="/teacher/:id" element={<TeacherProfileDetailView />} />
-        <Route path="/topper-finder" element={<TopperFinder />} />
-        <Route path="/result-analysis" element={<ResultAnalysisDashboard />} />
-        <Route path="/:Id" element={<Info />} />
+        <Route path="/student" element={withSuspense(Info)} />
+        <Route path="/result" element={withSuspense(Result)} />
+        <Route path="/teacher" element={withSuspense(TeacherDirectoryView)} />
+        <Route path="/teacher/assign-class" element={withSuspense(TeacherAssignClassView)} />
+        <Route path="/teacher/:id/attendance" element={withSuspense(TeacherAttendanceDetailView)} />
+        <Route path="/teacher/:id" element={withSuspense(TeacherProfileDetailView)} />
+        <Route path="/topper-finder" element={withSuspense(TopperFinder)} />
+        <Route path="/result-analysis" element={withSuspense(ResultAnalysisDashboard)} />
+        <Route path="/:Id" element={withSuspense(Info)} />
       </Routes>
     </BrowserRouter>
   );

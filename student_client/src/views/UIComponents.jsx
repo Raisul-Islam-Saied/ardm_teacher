@@ -259,7 +259,6 @@ export const SkeletonCard = ({ index }) => (
 export const CLASS_PALETTE = {
   'প্লে':    { color: '#8B5CF6', bg: '#F5F3FF' },
   'নার্সারি': { color: '#EC4899', bg: '#FDF2F8' },
-  'কেজি':   { color: '#F97316', bg: '#FFF7ED' },
   '১ম':     { color: '#EF4444', bg: '#FEF2F2' },
   '২য়':    { color: '#F59E0B', bg: '#FFFBEB' },
   '৩য়':    { color: '#10B981', bg: '#ECFDF5' },

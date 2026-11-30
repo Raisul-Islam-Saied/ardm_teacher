@@ -52,7 +52,6 @@ const USER_ROLES = {
   "visitor@ardm.com": { role: "Visitor" },
   "play@ardm.com":    { role: "Class", classBn: "প্লে",    classEn: "Play" },
   "nursery@ardm.com": { role: "Class", classBn: "নার্সারি", classEn: "Nursery" },
-  "kg@ardm.com":      { role: "Class", classBn: "কেজি",    classEn: "KG" },
   "class1@ardm.com":  { role: "Class", classBn: "১ম", classEn: "One" },
   "class2@ardm.com":  { role: "Class", classBn: "২য়", classEn: "Two" },
   "class3@ardm.com":  { role: "Class", classBn: "৩য়", classEn: "Three" },
@@ -463,7 +462,7 @@ const mapClassFromUrl = (cls) => {
   if(!cls) return '';
   const clsLower = cls.toString().toLowerCase();
   const map = {
-    'play': 'Play', 'nursery': 'Nursery', 'kg': 'KG', 
+    'play': 'Play', 'nursery': 'Nursery',
     '1': 'Class One', 'one': 'Class One',
     '2': 'Class Two', 'two': 'Class Two',
     '3': 'Class Three', 'three': 'Class Three',
@@ -483,7 +482,7 @@ const mapClassFromUrl = (cls) => {
 const encodeShortId = (year, exam, cls, roll) => {
 const examCode = EXAM_CODE_MAP[exam] || '3';
   const classCodeMap = {
-    'Play':'01','Nursery':'02','KG':'03',
+    'Play':'01','Nursery':'02',
     'Class One':'04','Class Two':'05','Class Three':'06','Class Four':'07',
     'Class Five':'08','Class Six':'09','Class Seven':'10',
     'Class Eight':'11','Class Nine':'12','Class Ten':'13'
@@ -503,7 +502,7 @@ const decodeShortId = (id) => {
   const year = `20${yy}`;
   const exam = EXAM_CODE_REVERSE[e] || 'Annual';
   const classMap = {
-    '01':'Play','02':'Nursery','03':'KG',
+    '01':'Play','02':'Nursery',
     '04':'Class One','05':'Class Two','06':'Class Three','07':'Class Four',
     '08':'Class Five','09':'Class Six','10':'Class Seven',
     '11':'Class Eight','12':'Class Nine','13':'Class Ten'
@@ -763,7 +762,7 @@ const canBypassTimer =
   const userFormattedClass = (() => {
     if (!isClassAdminRaw || !secureRoleData) return '';
     const en = secureRoleData.classEn;
-    if (['Play', 'Nursery', 'KG'].includes(en)) return en;
+    if (['Play', 'Nursery'].includes(en)) return en;
     return `Class ${en}`;
   })();
 
@@ -1015,7 +1014,6 @@ setShowUploadValidation(true);
   const map = {
     'Play': 'প্লে',
     'Nursery': 'নার্সারি',
-    'KG': 'কেজি',
     'Class One': '১ম',
     'Class Two': '২য়',
     'Class Three': '৩য়',

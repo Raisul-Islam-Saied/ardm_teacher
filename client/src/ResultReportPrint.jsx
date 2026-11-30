@@ -4,10 +4,10 @@ import { Printer, X } from 'lucide-react';
 // ==============================================
 // SELF-CONTAINED HELPERS & CONSTANTS
 // ==============================================
-const CLASS_HIERARCHY = ['Play', 'Nursery', 'KG', 'Class One', 'Class Two', 'Class Three', 'Class Four', 'Class Five', 'Class Six', 'Class Seven', 'Class Eight', 'Class Nine', 'Class Ten'];
+const CLASS_HIERARCHY = ['Play', 'Nursery', 'Class One', 'Class Two', 'Class Three', 'Class Four', 'Class Five', 'Class Six', 'Class Seven', 'Class Eight', 'Class Nine', 'Class Ten'];
 
 const EDU_LEVELS = {
-  'Pre-Primary': ['Play', 'Nursery', 'KG'],
+  'Pre-Primary': ['Play', 'Nursery'],
   'Ebtedayee': ['Class One', 'Class Two', 'Class Three', 'Class Four', 'Class Five'],
   'Dakhil': ['Class Six', 'Class Seven', 'Class Eight', 'Class Nine', 'Class Ten']
 };
@@ -348,7 +348,7 @@ function ResultReportPrintContent({
 
   const missingClasses = useMemo(() => {
     const present = new Set(students.map(s => s.className));
-    return CLASS_HIERARCHY.filter(c => !present.has(c) && c !== 'KG');
+    return CLASS_HIERARCHY.filter(c => !present.has(c));
   }, [students]);
 
   if (!students || students.length === 0) {

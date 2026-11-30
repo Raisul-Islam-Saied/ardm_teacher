@@ -374,8 +374,8 @@ Teacher address এবং `employmentHistory`/`academicQualifications` subdocume
 | `medicalNote` | Medical note, string; default empty string |
 | `admissionDate` | ভর্তির তারিখ, ISO date string |
 | `session` | শিক্ষাবর্ষ, ৪-ডিজিটের string |
-| `classBn` | বাংলা শ্রেণি: `প্লে`, `নার্সারি`, `কেজি`, `১ম`, `২য়`, `৩য়`, `৪র্থ`, `৫ম`, `৬ষ্ঠ`, `৭ম`, `৮ম`, `৯ম`, `১০ম` |
-| `classEn` | ইংরেজি শ্রেণি: `Play`, `Nursery`, `KG`, `One`, `Two`, `Three`, `Four`, `Five`, `Six`, `Seven`, `Eight`, `Nine`, `Ten` |
+| `classBn` | বাংলা শ্রেণি: `প্লে`, `নার্সারি`, `১ম`, `২য়`, `৩য়`, `৪র্থ`, `৫ম`, `৬ষ্ঠ`, `৭ম`, `৮ম`, `৯ম`, `১০ম` |
+| `classEn` | ইংরেজি শ্রেণি: `Play`, `Nursery`, `One`, `Two`, `Three`, `Four`, `Five`, `Six`, `Seven`, `Eight`, `Nine`, `Ten` |
 | `classOrder` | শ্রেণির sorting order, number; default `99` |
 | `roll` | শ্রেণির রোল, number |
 | `group` | `General`, `Science`, `Muzabbid`, অথবা empty string |

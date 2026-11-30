@@ -12,7 +12,7 @@ import { canExportStudents, formatDate, toISODate } from '../models/studentModel
 
 // ── vCard EXPORT HELPERS (ported from register→contact tool) ──
 const CONTACT_CLASS_CODE = {
-  "Play": "00", "Nursery": "0", "KG": "0K", "Kg": "0K",
+  "Play": "00", "Nursery": "0",
   "One": "1", "Two": "2", "Three": "3", "Four": "4",
   "Five": "5", "Six": "6", "Seven": "7", "Eight": "8", "Nine": "9", "Ten": "10"
 };

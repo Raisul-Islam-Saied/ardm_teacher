@@ -106,9 +106,9 @@ export const USER_STORAGE_KEY = "ardm_erp_auth_user";
 export const ALLOWED_ROLES = ["SuperAdmin", "Admin", "Teacher"];
 
 export const CLASS_ORDER = {
-  'প্লে': 1, 'নার্সারি': 2, 'কেজি': 3,
-  '১ম': 4, '২য়': 5, '৩য়': 6, '৪র্থ': 7, '৫ম': 8,
-  '৬ষ্ঠ': 9, '৭ম': 10, '৮ম': 11, '৯ম': 12, '১০ম': 13
+  'প্লে': 1, 'নার্সারি': 2,
+  '১ম': 3, '২য়': 4, '৩য়': 5, '৪র্থ': 6, '৫ম': 7,
+  '৬ষ্ঠ': 8, '৭ম': 9, '৮ম': 10, '৯ম': 11, '১০ম': 12
 };
 
 export const CONFIG = {

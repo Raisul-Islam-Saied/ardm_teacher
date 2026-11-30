@@ -39,10 +39,10 @@ const toBnNum = (num) => {
   return String(num).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 };
 
-const CLASS_HIERARCHY = ['Play', 'Nursery', 'KG', 'Class One', 'Class Two', 'Class Three', 'Class Four', 'Class Five', 'Class Six', 'Class Seven', 'Class Eight', 'Class Nine', 'Class Ten'];
+const CLASS_HIERARCHY = ['Play', 'Nursery', 'Class One', 'Class Two', 'Class Three', 'Class Four', 'Class Five', 'Class Six', 'Class Seven', 'Class Eight', 'Class Nine', 'Class Ten'];
 
 const EDU_LEVELS = {
-  'Pre-Primary': ['Play', 'Nursery', 'KG'],
+  'Pre-Primary': ['Play', 'Nursery'],
   'Ebtedayee': ['Class One', 'Class Two', 'Class Three', 'Class Four', 'Class Five'],
   'Dakhil': ['Class Six', 'Class Seven', 'Class Eight', 'Class Nine', 'Class Ten']
 };

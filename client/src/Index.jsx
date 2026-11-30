@@ -81,7 +81,7 @@ const REGEX = {
 };
 // ── vCard EXPORT HELPERS (ported from register→contact tool) ──
 const CONTACT_CLASS_CODE = {
-  "Play": "00", "Nursery": "0", "KG": "0K", "Kg": "0K",
+  "Play": "00", "Nursery": "0",
   "One": "1", "Two": "2", "Three": "3", "Four": "4",
   "Five": "5", "Six": "6", "Seven": "7", "Eight": "8", "Nine": "9", "Ten": "10"
 };
@@ -459,7 +459,6 @@ const SkeletonCard = ({ index }) => (
 const CLASS_PALETTE = {
   'প্লে':    { color: '#8B5CF6', bg: '#F5F3FF' },
   'নার্সারি': { color: '#EC4899', bg: '#FDF2F8' },
-  'কেজি':   { color: '#F97316', bg: '#FFF7ED' },
   '১ম':     { color: '#EF4444', bg: '#FEF2F2' },
   '২য়':    { color: '#F59E0B', bg: '#FFFBEB' },
   '৩য়':    { color: '#10B981', bg: '#ECFDF5' },
@@ -2653,7 +2652,7 @@ useEffect(() => {
         const dobYear = new Date(form.dob).getFullYear().toString().slice(-2);
         
         const classMap = {
-          'প্লে': '99', 'নার্সারি': '00', 'কেজি': '98',
+          'প্লে': '99', 'নার্সারি': '00',
           '১ম': '01', '২য়': '02', '৩য়': '03', '৪র্থ': '04', '৫ম': '05',
           '৬ষ্ঠ': '06', '৭ম': '07', '৮ম': '08', '৯ম': '09', '১০ম': '10'
         };
@@ -2917,7 +2916,7 @@ if (Object.keys(e).length > 0) {
                   onChange={e=>update('classBn', e.target.value)}
                >
                   <option value="">Select...</option>
-                  {['প্লে', 'নার্সারি', 'কেজি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'].map(c=><option key={c} value={c}>{c}</option>)}
+                  {['প্লে', 'নার্সারি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'].map(c=><option key={c} value={c}>{c}</option>)}
                </select>
                {errors.classBn && (
   <p className="text-red-500 text-xs font-bold mt-1">

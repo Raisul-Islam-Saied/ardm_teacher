@@ -28,23 +28,12 @@ import {
   Users,
   X
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { useLocation, useNavigate } from "react-router-dom";
-import AdvancedFilter from './AdvancedFilter';
 import { CLASS_ORDER, CONFIG } from "./config/systemConfig";
 import useStudentController from "./controllers/useStudentController";
-import ImageViewer from './ImageViewer';
 import { canCreateStudent, canEditStudent } from './models/studentModel';
-import PdfExportModal from './PdfExportModal';
 import { systemSettingsApi } from './services/studentApiService';
-import BulkPromotionView from "./views/BulkPromotionView";
-import DetailView from "./views/DetailView";
-import FullForm from "./views/FullForm";
-import LoginView from "./views/LoginView";
-import SettingsView from "./views/SettingsView";
-import StudentAttendanceView from "./views/StudentAttendanceView";
-import TeacherAttendanceView from "./views/TeacherAttendanceView";
-import TeacherProfileView from "./views/TeacherProfileView";
 import {
   AnimatedCount,
   GenderBar,
@@ -54,6 +43,18 @@ import {
   PremiumStyles,
   SkeletonCard
 } from "./views/UIComponents";
+
+const AdvancedFilter = lazy(() => import('./AdvancedFilter'));
+const ImageViewer = lazy(() => import('./ImageViewer'));
+const PdfExportModal = lazy(() => import('./PdfExportModal'));
+const BulkPromotionView = lazy(() => import('./views/BulkPromotionView'));
+const DetailView = lazy(() => import('./views/DetailView'));
+const FullForm = lazy(() => import('./views/FullForm'));
+const LoginView = lazy(() => import('./views/LoginView'));
+const SettingsView = lazy(() => import('./views/SettingsView'));
+const StudentAttendanceView = lazy(() => import('./views/StudentAttendanceView'));
+const TeacherAttendanceView = lazy(() => import('./views/TeacherAttendanceView'));
+const TeacherProfileView = lazy(() => import('./views/TeacherProfileView'));
 
 const Index = () => {
   const navigate = useNavigate();
