@@ -927,7 +927,7 @@ export default function PayrollManagement() {
                 month: Number(selectedMonth),
                 year: Number(selectedYear),
                 teacherIds
-            });
+            }, { timeout: 90000 });
             const preview = response.data?.data;
             if (!Array.isArray(preview?.messages)) {
                 throw new Error('ইমেইল প্রিভিউ ডাটা পাওয়া যায়নি।');
@@ -969,7 +969,7 @@ export default function PayrollManagement() {
                 month: Number(selectedMonth),
                 year: Number(selectedYear),
                 teacherIds: selectedIds
-            });
+            }, { timeout: 90000 });
             const acceptedCount = Number(response.data?.data?.acceptedCount) || 0;
             const failedRecipients = response.data?.data?.failedRecipients || [];
             const failedCount = Number(response.data?.data?.failedCount) || 0;
@@ -988,7 +988,9 @@ export default function PayrollManagement() {
                 toast.error(`${acceptedCount}টি ইমেইল গ্রহণ হয়েছে, ${failedCount}টি ব্যর্থ। ${failedRecipients[0]?.reason || 'SMTP configuration যাচাই করুন।'}`);
             }
         } catch (error) {
-            const message = extractApiErrorMessage(error, 'ইমেইল পাঠানো যায়নি।');
+            const message = error?.code === 'ECONNABORTED'
+                ? 'ইমেইল পাঠানোর অনুরোধের উত্তর আসতে ৯০ সেকেন্ডের বেশি লেগেছে। সার্ভার কিছু ইমেইল পাঠিয়ে থাকতে পারে—আবার পাঠানোর আগে প্রাপকদের ইনবক্স ও সার্ভার লগ যাচাই করুন।'
+                : extractApiErrorMessage(error, 'ইমেইল পাঠানো যায়নি।');
             setEmailError(message);
             toast.error(message);
         } finally {
