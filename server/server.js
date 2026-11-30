@@ -3,6 +3,7 @@ const moment = require('moment-timezone');
 const app = require('./src/app');
 const connectDB = require('./src/config/db');
 const initAttendanceCronJobs = require('./src/jobs/attendance.job');
+const { initEmailOutboxJob } = require('./src/jobs/emailOutbox.job');
 
 process.on('uncaughtException', (err) => {
     console.error('💥 UNCAUGHT EXCEPTION! Shutting down immediately...');
@@ -19,6 +20,7 @@ let server;
 
 connectDB(MONGO_URI).then(() => {
     initAttendanceCronJobs();
+    initEmailOutboxJob();
 
     server = app.listen(PORT, () => {
         console.log(`🚀 ARDM Enterprise Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);

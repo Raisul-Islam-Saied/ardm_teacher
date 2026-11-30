@@ -21,6 +21,7 @@ const {
     generateRegistryTokens
 } = require('../services/teacher.service');
 const { assertK40IdentifierAvailable } = require('../services/k40Identity.service');
+const { enqueueTeacherNotification } = require('../services/teacherNotificationEmail.service');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -89,6 +90,34 @@ const stripSensitiveFields = (teacherDoc) => {
     delete obj.lockUntil;
     return obj;
 };
+
+const PROFILE_NOTIFICATION_FIELDS = [
+    'fullNameBng',
+    'fullNameEng',
+    'biometricDeviceId',
+    'designation',
+    'subject',
+    'assignedClass',
+    'basicSalary',
+    'phone',
+    'email',
+    'role',
+    'isActive',
+    'joiningDate'
+];
+
+const comparableProfileValue = (value) => (
+    value instanceof Date
+        ? value.toISOString()
+        : value == null
+            ? ''
+            : String(value)
+);
+
+const getProfileNotificationChanges = (before, after, requestBody) => PROFILE_NOTIFICATION_FIELDS
+    .filter((field) => Object.prototype.hasOwnProperty.call(requestBody, field))
+    .filter((field) => comparableProfileValue(before[field]) !== comparableProfileValue(after[field]))
+    .map((field) => ({ field, before: before[field], after: after[field] }));
 
 // ০. পদবীর তালিকা (বাংলা ও ইংরেজি সহ) এবং মেটাডেটা পাওয়ার এন্ডপয়েন্ট
 const getRegistrationMetadata = asyncHandler(async (req, res) => {
@@ -178,6 +207,11 @@ const registerTeacher = asyncHandler(async (req, res) => {
         description: `নতুন শিক্ষক নিবন্ধিত হয়েছেন: ${teacher.fullNameBng} (ID: ${finalTeacherCode}, Rank: #${updatedTeacher.rankingMetrics.overallMadrasahRank})`
     });
 
+    await enqueueTeacherNotification({
+        eventType: 'teacher_approval',
+        teacher: updatedTeacher
+    });
+
     res.status(201).json(new ApiResponse(201, 'শিক্ষক সফলভাবে নিবন্ধিত হয়েছেন এবং র‍্যাংক নির্ধারিত হয়েছে!', updatedTeacher));
 });
 
@@ -230,6 +264,11 @@ const publicSelfRegisterTeacher = asyncHandler(async (req, res) => {
     };
 
     const teacher = await Teacher.create(safePayload);
+
+    await enqueueTeacherNotification({
+        eventType: 'teacher_registration',
+        teacher
+    });
 
     res.status(201).json(new ApiResponse(201, 'আপনার নিবন্ধন সফলভাবে জমা হয়েছে এবং ডিজিটাল রেজিস্ট্রি কার্ড তৈরি হয়েছে!', {
         teacherId: teacher.teacherCode,
@@ -371,6 +410,11 @@ const approvePendingTeacher = asyncHandler(async (req, res) => {
         module: 'Teacher',
         targetId: String(teacher._id),
         description: `${teacher.fullNameBng}-এর নিবন্ধন অনুমোদন করা হয়েছে (বেতন: ${parsedSalary} টাকা, শ্রেণি: ${updated.assignedClass || 'নেই'}, অ্যাক্সেস: ${updated.role}, Rank: #${updated.rankingMetrics.overallMadrasahRank})`
+    });
+
+    await enqueueTeacherNotification({
+        eventType: 'teacher_approval',
+        teacher: updated
     });
 
     res.status(200).json(new ApiResponse(200, 'শিক্ষকের নিবন্ধন অনুমোদিত হয়েছে এবং র‍্যাংক নির্ধারিত হয়েছে!', updated));
@@ -586,6 +630,7 @@ const updateTeacher = asyncHandler(async (req, res) => {
     ) {
         throw new ApiError(403, 'সুপার অ্যাডমিন অ্যাকাউন্ট পরিবর্তন বা নির্ধারণের অনুমতি শুধু সুপার অ্যাডমিনের রয়েছে।');
     }
+    const profileBeforeUpdate = teacher.toObject();
 
     // ইউনিক ফিল্ডের ডুপ্লিকেট চেক (নিজেকে বাদ দিয়ে)
     const uniqueOrConditions = [];
@@ -695,6 +740,21 @@ const updateTeacher = asyncHandler(async (req, res) => {
         targetId: String(teacher._id),
         description: `${teacher.fullNameBng}-এর পূর্ণ প্রোফাইল ও অ্যাকাউন্ট কন্ট্রোল হালনাগাদ করা হয়েছে`
     });
+
+    const profileChanges = getProfileNotificationChanges(
+        profileBeforeUpdate,
+        updated,
+        req.body
+    );
+    if (profileChanges.length > 0) {
+        await enqueueTeacherNotification({
+            eventType: 'teacher_profile_update',
+            teacher: updated,
+            recipientEmail: profileBeforeUpdate.email,
+            changes: profileChanges
+        });
+    }
+
     res.status(200).json(new ApiResponse(200, 'শিক্ষকের তথ্য ও র‍্যাংক সফলভাবে আপডেট করা হয়েছে', updated));
 });
 
