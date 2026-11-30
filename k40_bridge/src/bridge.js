@@ -34,6 +34,12 @@ const startHealthServer = () => {
         response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         response.end(JSON.stringify(healthStatus));
     });
+    server.once('error', (error) => {
+        logger.warn(
+            `Health endpoint unavailable on 127.0.0.1:${config.healthPort}; sync will continue`,
+            error.message
+        );
+    });
     server.listen(config.healthPort, '127.0.0.1', () => {
         logger.info(`Health endpoint listening on 127.0.0.1:${config.healthPort}`);
     });
@@ -130,7 +136,7 @@ const shutdown = (healthServer) => {
     if (stopping) return;
     stopping = true;
     if (pollTimer) clearInterval(pollTimer);
-    if (healthServer) healthServer.close();
+    if (healthServer && healthServer.listening) healthServer.close();
     logger?.info('Bridge shutdown complete');
 };
 
