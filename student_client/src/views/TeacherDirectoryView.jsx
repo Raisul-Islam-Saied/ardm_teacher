@@ -121,70 +121,121 @@ const escapeCsvCell = (val) => {
   return str;
 };
 
+const stripCommas = (val) => String(val ?? "").replace(/,/g, " ").replace(/\s+/g, " ").trim();
+
+const splitBiometricName = (rawName, maxLen = 24) => {
+  const cleanName = stripCommas(rawName);
+  if (!cleanName) return { firstName: "", lastName: "" };
+  if (cleanName.length <= maxLen) {
+    return { firstName: cleanName, lastName: "" };
+  }
+
+  const parts = cleanName.split(" ").filter(Boolean);
+  let first = "";
+  let last = "";
+
+  if (parts.length === 3) {
+    first = parts.slice(0, 2).join(" ");
+    last = parts.slice(2).join(" ");
+  } else if (parts.length === 4) {
+    first = parts.slice(0, 2).join(" ");
+    last = parts.slice(2, 4).join(" ");
+  } else if (parts.length > 1) {
+    last = parts[parts.length - 1];
+    first = parts.slice(0, -1).join(" ");
+  } else {
+    first = cleanName.slice(0, maxLen);
+    last = cleanName.slice(maxLen, maxLen * 2);
+  }
+
+  if (first.length > maxLen) {
+    const overflow = first.slice(maxLen).trim();
+    first = first.slice(0, maxLen).trim();
+    last = [overflow, last].filter(Boolean).join(" ").trim();
+  }
+
+  return {
+    firstName: first.slice(0, maxLen).trim(),
+    lastName: last.slice(0, maxLen).trim()
+  };
+};
+
 const downloadBiometricDeviceCSV = (teacherList) => {
   const headers = [
-    'Emp ID',
-    'First Name',
-    'Department',
-    'Position',
-    'Gender',
-    'Email Address',
-    'Birthday',
-    'Phone',
-    'Address',
-    'Country and Region',
-    'City',
-    'Privilege',
-    'Password'
+    "Emp ID",
+    "First Name",
+    "Last Name",
+    "Department",
+    "Position",
+    "Gender",
+    "Card Number",
+    "Hired Date",
+    "Email Address",
+    "Title",
+    "Birthday",
+    "Phone",
+    "Address",
+    "Termination Date",
+    "Termination Reason",
+    "Country and Region",
+    "City",
+    "Privilege",
+    "Password"
   ];
 
   const rows = teacherList.map((t) => {
     const addr = t.presentAddress || {};
-    const addressParts = [
-      addr.houseOrRoad || addr.houseNameEn || addr.houseNameBn,
-      addr.village || addr.villageEn || addr.villageBn,
-      addr.postOffice,
-      addr.postCode
-    ].filter(Boolean);
+    const englishHouseName =
+      addr.houseNameEn ||
+      (addr.houseOrRoad && !/[\u0980-\u09FF]/.test(addr.houseOrRoad)
+        ? addr.houseOrRoad
+        : "");
 
-    const countryRegion = addr.divisionEn || addr.districtEn || 'Bangladesh';
-    const city = addr.upazilaEn || addr.districtEn || '';
+    const countryRegion = addr.divisionEn || addr.districtEn || "Bangladesh";
+    const city = addr.upazilaEn || addr.districtEn || "";
+    const { firstName, lastName } = splitBiometricName(
+      t.fullNameEng || t.fullNameEn || t.fullNameBng || "",
+      24
+    );
 
     return [
-      t.biometricDeviceId ?? '',
-      t.fullNameEng || t.fullNameEn || t.fullNameBng || '',
-      t.staffCategory || 'Teaching',
-      t.designation || t.designationBng || '',
-      t.gender || '',
-      t.email || '',
+      t.biometricDeviceId ?? "",
+      firstName,
+      lastName,
+      t.staffCategory || "Teaching",
+      t.designation || t.designationBng || "",
+      t.gender || "",
+      "",
+      formatIsoDateOnly(t.joiningDate),
+      t.email || "",
+      "",
       formatIsoDateOnly(t.dateOfBirth),
-      t.phone || '',
-      addressParts.join(', '),
+      t.phone ? String(t.phone).trim() : "",
+      englishHouseName,
+      formatIsoDateOnly(t.resignationDate),
+      "",
       countryRegion,
       city,
-      t.role || 'Teacher',
+      t.role || "Teacher",
       extractMiddleSixDigits(t.teacherCode)
-    ];
+    ]
+      .map((f) => stripCommas(f))
+      .join(",");
   });
 
-  const csvBody = [headers, ...rows]
-    .map((row) => row.map(escapeCsvCell).join(','))
-    .join('\r\n');
-
-  const blob = new Blob([`\uFEFF${csvBody}`], {
-    type: 'text/csv;charset=utf-8;'
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const today = new Date().toISOString().split('T')[0];
-  link.href = url;
-  link.setAttribute('download', `ARDM_Biometric_Teachers_${today}.csv`);
+  const csvContent =
+    "data:text/csv;charset=utf-8,\uFEFF" +
+    headers.join(",") +
+    "\n" +
+    rows.join("\n");
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.href = encodedUri;
+  link.download = `Biometric_Teachers_${new Date().toLocaleDateString()}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 };
-
 const TeacherDirectoryView = ({ onSelectTeacher }) => {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);

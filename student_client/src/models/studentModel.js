@@ -94,7 +94,9 @@ export const toUiStudent = (doc) => {
   return {
     _id: doc._id,
     ID: doc.studentCode,
+    studentCode: doc.studentCode || '',
     UID: doc.uid || '',
+    biometricDeviceId: doc.biometricDeviceId ?? '',
     BiometricId: doc.biometricDeviceId ?? '',
     MigratedFromSheet: Boolean(doc.migratedFromSheet),
     Time: doc.createdAt || doc.admissionDate || '',
@@ -129,6 +131,7 @@ export const toUiStudent = (doc) => {
     EmergencyContactName: doc.emergencyContact?.contactName || '',
     EmergencyRelationship: doc.emergencyContact?.relationship || 'Father',
     LocalGuardian: doc.localGuardian || { name: '', relation: '', nid: '', phone: '' },
+    presentAddress: doc.presentAddress || null,
     HouseNameBn: addr.houseNameBn || '',
     HouseNameEn: addr.houseNameEn || '',
     VillageBn: addr.villageBn || '',
@@ -375,7 +378,7 @@ export const canDeleteStudent = (uiUser, student, settingsOverride = null) =>
 export const canExportStudents = (uiUser, targetClassBn = null, settingsOverride = null) =>
   hasStudentPermission(uiUser, 'export', targetClassBn, settingsOverride);
 
-// ব্যাকওয়ার্ড কমপ্যাটিবিলিটির জন্য (DetailView ও Controller-এ ব্যবহৃত)
+// ব্যাকওয়ার্ড কমপ্যাটিবিলিটির জন্য (DetailView ও Controller-এ ব্যবহৃত)
 export const canManageStudent = (uiUser, student, settingsOverride = null) =>
   canEditStudent(uiUser, student, settingsOverride);
 
