@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Award,
   Check,
+  ChevronDown,
   ChevronLeft,
   Contact,
   Copy,
@@ -42,6 +43,7 @@ import FullForm from "./views/FullForm";
 import LoginView from "./views/LoginView";
 import SettingsView from "./views/SettingsView";
 import StudentAttendanceView from "./views/StudentAttendanceView";
+import TeacherAttendanceView from "./views/TeacherAttendanceView";
 import TeacherProfileView from "./views/TeacherProfileView";
 import {
   AnimatedCount,
@@ -58,7 +60,9 @@ const Index = () => {
   const location = useLocation();
   const isSettingsRoute = location.pathname === '/settings';
   const isAttendanceRoute = location.pathname === '/attendance';
+  const isTeacherAttendanceRoute = location.pathname === '/teacher/attendance';
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const [openDesktopMenu, setOpenDesktopMenu] = useState(null);
 
   const {
     currentUser, authLoading, portalSettings, login, handleLogout,
@@ -127,6 +131,14 @@ const Index = () => {
       icon: GraduationCap,
       iconBg: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30',
       path: '/teacher'
+    },
+    {
+      id: 'teacher-attendance',
+      label: 'শিক্ষক হাজিরা',
+      subLabel: 'শিক্ষকদের দৈনিক, বাল্ক, সামারি ও প্রিন্ট',
+      icon: Fingerprint,
+      iconBg: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30',
+      path: '/teacher/attendance'
     },
     ...(currentUser?.role === 'Admin'
       ? [
@@ -211,7 +223,7 @@ const Index = () => {
       )}
 
       {/* ==================== ROUTE: / (HOME DASHBOARD) ==================== */}
-      {tab === 'home' && !studentId && !isSettingsRoute && !isAttendanceRoute && (
+      {tab === 'home' && !studentId && !isSettingsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
         <>
           <PremiumStyles />
 
@@ -236,63 +248,167 @@ const Index = () => {
                 </div>
               </div>
 
-              {/* Desktop Center Quick Navigation */}
-              <nav className="hidden lg:flex items-center gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/60">
+              {/* Desktop Center Navigation with Clean Sub-Menus */}
+              <nav
+                onMouseLeave={() => setOpenDesktopMenu(null)}
+                className="hidden lg:flex items-center gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/70"
+              >
                 <button
-                  onClick={() => navigate('/')}
-                  className="px-4 py-2 rounded-xl bg-[#060D1F] text-[#D4A843] text-xs font-black flex items-center gap-1.5 shadow-sm"
+                  type="button"
+                  onClick={() => { setOpenDesktopMenu(null); navigate('/'); }}
+                  className="px-3.5 py-2 rounded-xl bg-[#060D1F] text-[#D4A843] text-xs font-black flex items-center gap-1.5 shadow-sm"
                 >
                   <Home size={14} /> ড্যাশবোর্ড
                 </button>
-                <button
-                  onClick={() => navigate('/search')}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-white hover:text-slate-900 text-xs font-black flex items-center gap-1.5 transition"
-                >
-                  <Search size={14} /> খুঁজুন
-                </button>
+
                 {canAddStudent && (
                   <button
-                    onClick={() => navigate('/admission/1')}
-                    className="px-4 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 text-xs font-black flex items-center gap-1.5 transition"
+                    type="button"
+                    onClick={() => { setOpenDesktopMenu(null); navigate('/admission/1'); }}
+                    className="px-3.5 py-2 rounded-xl text-emerald-700 hover:bg-white text-xs font-black flex items-center gap-1.5 transition"
                   >
                     <UserPlus size={14} /> নতুন ভর্তি
                   </button>
                 )}
-                {canAccessAttendance && (
+
+                {/* Sub-Menu: হাজিরা */}
+                <div className="relative">
                   <button
-                    onClick={() => navigate('/attendance')}
-                    className="px-4 py-2 rounded-xl text-teal-700 hover:bg-teal-50 text-xs font-black flex items-center gap-1.5 transition"
+                    type="button"
+                    onClick={() => setOpenDesktopMenu((prev) => (prev === 'attendance' ? null : 'attendance'))}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition ${
+                      openDesktopMenu === 'attendance'
+                        ? 'bg-white text-[#060D1F] shadow-sm'
+                        : 'text-teal-700 hover:bg-white'
+                    }`}
                   >
                     <Fingerprint size={14} /> হাজিরা
+                    <ChevronDown size={13} className={`transition-transform ${openDesktopMenu === 'attendance' ? 'rotate-180' : ''}`} />
                   </button>
-                )}
+
+                  {openDesktopMenu === 'attendance' && (
+                    <div className="absolute left-0 top-full mt-2 w-60 rounded-2xl bg-[#060D1F] text-white border border-[#D4A843]/35 shadow-2xl p-1.5 z-50 space-y-1">
+                      {canAccessAttendance && (
+                        <button
+                          type="button"
+                          onClick={() => { setOpenDesktopMenu(null); navigate('/attendance'); }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                        >
+                          <Fingerprint size={15} className="text-teal-300 shrink-0" />
+                          <div>
+                            <p className="text-xs font-black text-white">শিক্ষার্থী হাজিরা</p>
+                            <p className="text-[10px] text-slate-400">দৈনিক, বাল্ক, মাসিক ও প্রিন্ট</p>
+                          </div>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setOpenDesktopMenu(null); navigate('/teacher/attendance'); }}
+                        className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                      >
+                        <Fingerprint size={15} className="text-[#F7E09A] shrink-0" />
+                        <div>
+                          <p className="text-xs font-black text-[#F7E09A]">শিক্ষক হাজিরা</p>
+                          <p className="text-[10px] text-slate-400">দৈনিক, বাল্ক, সামারি ও প্রিন্ট</p>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Sub-Menu: শিক্ষক */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenDesktopMenu((prev) => (prev === 'teacher' ? null : 'teacher'))}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition ${
+                      openDesktopMenu === 'teacher'
+                        ? 'bg-white text-[#060D1F] shadow-sm'
+                        : 'text-blue-700 hover:bg-white'
+                    }`}
+                  >
+                    <GraduationCap size={14} /> শিক্ষক
+                    <ChevronDown size={13} className={`transition-transform ${openDesktopMenu === 'teacher' ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {openDesktopMenu === 'teacher' && (
+                    <div className="absolute left-0 top-full mt-2 w-56 rounded-2xl bg-[#060D1F] text-white border border-[#D4A843]/35 shadow-2xl p-1.5 z-50 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => { setOpenDesktopMenu(null); navigate('/teacher'); }}
+                        className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                      >
+                        <GraduationCap size={15} className="text-emerald-300 shrink-0" />
+                        <div>
+                          <p className="text-xs font-black text-white">শিক্ষক তালিকা</p>
+                          <p className="text-[10px] text-slate-400">প্রোফাইল ও তথ্যভাণ্ডার</p>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setOpenDesktopMenu(null); navigate('/teacher/attendance'); }}
+                        className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                      >
+                        <Fingerprint size={15} className="text-[#F7E09A] shrink-0" />
+                        <div>
+                          <p className="text-xs font-black text-[#F7E09A]">শিক্ষক হাজিরা</p>
+                          <p className="text-[10px] text-slate-400">দৈনিক ও মাসিক হাজিরা</p>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <button
-                  onClick={() => navigate('/result')}
-                  className="px-4 py-2 rounded-xl text-amber-700 hover:bg-amber-50 text-xs font-black flex items-center gap-1.5 transition"
+                  type="button"
+                  onClick={() => { setOpenDesktopMenu(null); navigate('/result'); }}
+                  className="px-3.5 py-2 rounded-xl text-amber-700 hover:bg-white text-xs font-black flex items-center gap-1.5 transition"
                 >
                   <Award size={14} /> ফলাফল
                 </button>
-                <button
-                  onClick={() => navigate('/teacher')}
-                  className="px-4 py-2 rounded-xl text-blue-700 hover:bg-blue-50 text-xs font-black flex items-center gap-1.5 transition"
-                >
-                  <GraduationCap size={14} /> শিক্ষক
-                </button>
+
                 {currentUser?.role === 'Admin' && (
-                  <>
+                  <div className="relative">
                     <button
-                      onClick={() => navigate('/promote')}
-                      className="px-4 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 text-xs font-black flex items-center gap-1.5 transition"
+                      type="button"
+                      onClick={() => setOpenDesktopMenu((prev) => (prev === 'admin' ? null : 'admin'))}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition ${
+                        openDesktopMenu === 'admin'
+                          ? 'bg-white text-[#060D1F] shadow-sm'
+                          : 'text-indigo-700 hover:bg-white'
+                      }`}
                     >
-                      <Layers size={14} /> প্রমোশন
+                      <Settings size={14} /> অ্যাডমিন
+                      <ChevronDown size={13} className={`transition-transform ${openDesktopMenu === 'admin' ? 'rotate-180' : ''}`} />
                     </button>
-                    <button
-                      onClick={() => navigate('/settings')}
-                      className="px-4 py-2 rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-800 text-xs font-black flex items-center gap-1.5 transition"
-                    >
-                      <Settings size={14} /> সেটিংস
-                    </button>
-                  </>
+
+                    {openDesktopMenu === 'admin' && (
+                      <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#060D1F] text-white border border-[#D4A843]/35 shadow-2xl p-1.5 z-50 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setOpenDesktopMenu(null); navigate('/promote'); }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                        >
+                          <Layers size={15} className="text-indigo-300 shrink-0" />
+                          <div>
+                            <p className="text-xs font-black text-white">প্রমোশন</p>
+                            <p className="text-[10px] text-slate-400">বাল্ক ক্লাস ও রোল আপডেট</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setOpenDesktopMenu(null); navigate('/settings'); }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                        >
+                          <Settings size={15} className="text-[#F7E09A] shrink-0" />
+                          <div>
+                            <p className="text-xs font-black text-[#F7E09A]">সেটিংস</p>
+                            <p className="text-[10px] text-slate-400">পোর্টাল ও হাজিরা পলিসি</p>
+                          </div>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </nav>
 
@@ -631,6 +747,15 @@ const Index = () => {
         />
       )}
 
+      {/* ==================== ROUTE: /teacher/attendance ==================== */}
+      {isTeacherAttendanceRoute && (
+        <TeacherAttendanceView
+          currentUser={currentUser}
+          showToast={showToast}
+          onBack={() => navigate('/teacher')}
+        />
+      )}
+
       {/* ==================== ROUTE: /settings ==================== */}
       {isSettingsRoute && (
         <SettingsView
@@ -832,7 +957,7 @@ const Index = () => {
       )}
 
       {/* ==================== MOBILE BOTTOM NAV (Hidden on Desktop) ==================== */}
-      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAttendanceRoute && (
+      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 h-20 px-6 flex justify-between items-end pb-3 z-40 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
           <NavTab
             icon={Home}
