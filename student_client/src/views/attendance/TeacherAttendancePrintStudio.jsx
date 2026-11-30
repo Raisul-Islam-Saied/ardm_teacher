@@ -14,6 +14,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { extractApiErrorMessage } from '../../services/axiosClient';
 import { teacherAttendanceApi, teacherPortalApi } from '../../services/studentApiService';
+import { printHtmlDocument } from './attendancePrintEngine';
+
+export { printHtmlDocument };
 
 const MONTHS_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -606,44 +609,6 @@ const buildTeacherSummaryHtml = (teachers, summaries, month, year, showSignature
       ${legendHtml()}
     </div>${footerHtml(refCode, showSignatures)}</div>`
   );
-};
-
-export const printHtmlDocument = (html) => {
-  if (typeof document === 'undefined' || !html) return;
-  const existing = document.getElementById('ardm-teacher-print-iframe');
-  if (existing) existing.remove();
-
-  const iframe = document.createElement('iframe');
-  iframe.id = 'ardm-teacher-print-iframe';
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.style.visibility = 'hidden';
-  document.body.appendChild(iframe);
-
-  const doc = iframe.contentWindow?.document;
-  if (!doc) return;
-  doc.open();
-  doc.write(html);
-  doc.close();
-
-  let printed = false;
-  const triggerPrint = () => {
-    if (printed) return;
-    printed = true;
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      setTimeout(() => iframe.remove(), 1500);
-    }
-  };
-
-  iframe.onload = () => setTimeout(triggerPrint, 250);
-  setTimeout(triggerPrint, 1100);
 };
 
 const REPORT_MODES = [

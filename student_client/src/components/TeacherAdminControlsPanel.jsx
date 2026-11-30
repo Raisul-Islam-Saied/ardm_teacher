@@ -5,7 +5,7 @@ import { teacherPortalApi } from '../services/studentApiService';
 
 const CLASS_OPTIONS = [
     { value: '', label: 'কোনো শ্রেণি বরাদ্দ নয়' },
-    ...['প্লে', 'নার্সারি', 'কেজি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম']
+    ...['প্লে', 'নার্সারি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম']
         .map((label) => ({ value: normalizeAssignedClass(label), label }))
 ];
 

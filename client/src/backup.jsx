@@ -45,9 +45,9 @@ const firebaseConfig = {
   measurementId: "G-QETBDY6355"
 };
 const CLASS_ORDER = {
-  'প্লে': 1, 'নার্সারি': 2, 'কেজি': 3,
-  '১ম': 4, '২য়': 5, '৩য়': 6, '৪র্থ': 7, '৫ম': 8,
-  '৬ষ্ঠ': 9, '৭ম': 10, '৮ম': 11, '৯ম': 12, '১০ম': 13
+  'প্লে': 1, 'নার্সারি': 2,
+  '১ম': 3, '২য়': 4, '৩য়': 5, '৪র্থ': 6, '৫ম': 7,
+  '৬ষ্ঠ': 8, '৭ম': 9, '৮ম': 10, '৯ম': 11, '১০ম': 12
 };
 // Initialize Firebase
 const  app = initializeApp(firebaseConfig);
@@ -65,7 +65,6 @@ const USER_ROLES = {
   "admin@adrm.com":   { role: "Admin" },
   "play@adrm.com":  { role: "Class", classBn: "প্লে" },
   "nursery@adrm.com":  { role: "Class", classBn: "নার্সারি" },
-  "kg@adrm.com":  { role: "Class", classBn: "কেজি" },
   "class1@adrm.com":  { role: "Class", classBn: "১ম" },
   "class2@adrm.com":  { role: "Class", classBn: "২য়" },
   "class3@adrm.com":  { role: "Class", classBn: "৩য়" },
@@ -1664,7 +1663,7 @@ useEffect(() => {
         const dobYear = new Date(form.dob).getFullYear().toString().slice(-2);
         
         const classMap = {
-          'প্লে': '99', 'নার্সারি': '00', 'কেজি': '98',
+          'প্লে': '99', 'নার্সারি': '00',
           '১ম': '01', '২য়': '02', '৩য়': '03', '৪র্থ': '04', '৫ম': '05',
           '৬ষ্ঠ': '06', '৭ম': '07', '৮ম': '08', '৯ম': '09', '১০ম': '10'
         };
@@ -1781,7 +1780,7 @@ useEffect(() => {
                <label className="text-[10px] font-bold text-gray-400 uppercase ml-1 block">Class</label>
                <select className={`w-full p-4 bg-gray-50 rounded-xl font-bold outline-none border ${errors.classBn ? 'border-red-500' : 'border-transparent'}`} value={form.classBn} onChange={e=>update('classBn', e.target.value)}>
                   <option value="">Select...</option>
-                  {['প্লে', 'নার্সারি', 'কেজি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'].map(c=><option key={c} value={c}>{c}</option>)}
+                  {['প্লে', 'নার্সারি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'].map(c=><option key={c} value={c}>{c}</option>)}
                </select>
              </div>
              <div className="relative pt-1 w-full">

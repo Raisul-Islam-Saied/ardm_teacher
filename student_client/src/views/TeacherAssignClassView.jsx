@@ -23,7 +23,7 @@ import axiosClient, { extractApiErrorMessage } from '../services/axiosClient';
 import { authApi, teacherPortalApi } from '../services/studentApiService';
 
 const RAW_CLASSES = [
-  'প্লে', 'নার্সারি', 'কেজি',
+  'প্লে', 'নার্সারি',
   '১ম', '২য়', '৩য়', '৪র্থ', '৫ম',
   '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'
 ];

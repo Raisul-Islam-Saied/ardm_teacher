@@ -152,7 +152,7 @@ const buildProfileUpdateEmail = (teacher, changes, settings) => {
 const buildApprovalEmail = (teacher, settings) => {
     const subject = 'আপনার শিক্ষক অ্যাকাউন্ট অনুমোদিত হয়েছে';
     const institutionName = settings.madrasahNameBng || 'আবদুর রাজ্জাক দাখিল মাদ্রাসা';
-    const clientOrigin = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim();
+    const clientOrigin = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[1].trim();
     let portalUrl = clientOrigin;
     try {
         portalUrl = new URL('/teacher', clientOrigin).toString();

@@ -25,7 +25,6 @@ export const MONTHS_SHORT_EN = [
 const CLASS_BN_TO_EN = {
   'প্লে': 'Play',
   'নার্সারি': 'Nursery',
-  'কেজি': 'KG',
   'শিশু': 'Shishu',
   'প্রথম': 'Class 1',
   '১ম': 'Class 1',
@@ -658,7 +657,8 @@ export const buildDailyRegisterHtml = ({ dailyData, options = {} }) => {
     })
     .join('');
 
-  return wrapHtmlDocument(`Daily Attendance Register - ${date}`, pagesHtml);
+  const classLabel = groups.map((group) => group.classEn).join(', ');
+  return wrapHtmlDocument(`Daily Attendance Register - ${date} - ${classLabel}`, pagesHtml);
 };
 
 /* ============================================================================
@@ -777,7 +777,8 @@ export const buildMonthlyRegisterHtml = ({ monthlyData, month, year, options = {
     })
     .join('');
 
-  return wrapHtmlDocument(`Monthly Attendance Register - ${monthName} ${year}`, pagesHtml);
+  const classLabel = groups.map((group) => group.classEn).join(', ');
+  return wrapHtmlDocument(`Monthly Attendance Register - ${monthName} ${year} - ${classLabel}`, pagesHtml);
 };
 
 /* ============================================================================
@@ -1282,15 +1283,18 @@ export const buildSummaryReportHtml = ({
     </div>
   `;
 
-  return wrapHtmlDocument(`Attendance Summary - ${periodLabel}`, pageHtml);
+  return wrapHtmlDocument(`Attendance Summary - ${periodLabel} - ${scopeLabel}`, pageHtml);
 };
 
 /* ============================================================================
    POPUP-FREE ISOLATED IFRAME PRINT LAUNCHER
 ============================================================================ */
+let activePrintCleanup;
+
 export const printHtmlDocument = (html) => {
   if (typeof document === 'undefined' || !html) return;
 
+  activePrintCleanup?.();
   const existing = document.getElementById('ardm-print-iframe');
   if (existing) existing.remove();
 
@@ -1306,23 +1310,49 @@ export const printHtmlDocument = (html) => {
   document.body.appendChild(iframe);
 
   const doc = iframe.contentWindow?.document;
-  if (!doc) return;
+  if (!doc) {
+    iframe.remove();
+    return;
+  }
 
   doc.open();
   doc.write(html);
   doc.close();
 
   let printed = false;
+  const previousTitle = document.title;
+  const suggestedFilename = (doc.title || 'ARDM Attendance')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  let cleanupTimer;
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (document.title === suggestedFilename) document.title = previousTitle;
+    clearTimeout(cleanupTimer);
+    iframe.contentWindow?.removeEventListener('afterprint', cleanup);
+    window.removeEventListener('afterprint', cleanup);
+    iframe.remove();
+    if (activePrintCleanup === cleanup) activePrintCleanup = null;
+  };
+  activePrintCleanup = cleanup;
+  iframe.contentWindow?.addEventListener('afterprint', cleanup, { once: true });
+  window.addEventListener('afterprint', cleanup, { once: true });
+  cleanupTimer = setTimeout(cleanup, 60000);
+
   const triggerPrint = () => {
     if (printed) return;
     printed = true;
     try {
+      document.title = suggestedFilename;
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
-    } finally {
-      setTimeout(() => {
-        iframe.remove();
-      }, 1500);
+    } catch (error) {
+      cleanup();
+      throw error;
     }
   };
 

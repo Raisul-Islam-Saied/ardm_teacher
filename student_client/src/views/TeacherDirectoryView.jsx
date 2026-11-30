@@ -98,6 +98,93 @@ const formatBnDate = (raw) => {
   });
 };
 
+const formatIsoDateOnly = (raw) => {
+  if (!raw) return '';
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toISOString().split('T')[0];
+};
+
+const extractMiddleSixDigits = (teacherCode) => {
+  const digits = String(teacherCode ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length <= 6) return digits;
+  const start = Math.floor((digits.length - 6) / 2);
+  return digits.slice(start, start + 6);
+};
+
+const escapeCsvCell = (val) => {
+  const str = String(val ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+const downloadBiometricDeviceCSV = (teacherList) => {
+  const headers = [
+    'Emp ID',
+    'First Name',
+    'Department',
+    'Position',
+    'Gender',
+    'Email Address',
+    'Birthday',
+    'Phone',
+    'Address',
+    'Country and Region',
+    'City',
+    'Privilege',
+    'Password'
+  ];
+
+  const rows = teacherList.map((t) => {
+    const addr = t.presentAddress || {};
+    const addressParts = [
+      addr.houseOrRoad || addr.houseNameEn || addr.houseNameBn,
+      addr.village || addr.villageEn || addr.villageBn,
+      addr.postOffice,
+      addr.postCode
+    ].filter(Boolean);
+
+    const countryRegion = addr.divisionEn || addr.districtEn || 'Bangladesh';
+    const city = addr.upazilaEn || addr.districtEn || '';
+
+    return [
+      t.biometricDeviceId ?? '',
+      t.fullNameEng || t.fullNameEn || t.fullNameBng || '',
+      t.staffCategory || 'Teaching',
+      t.designation || t.designationBng || '',
+      t.gender || '',
+      t.email || '',
+      formatIsoDateOnly(t.dateOfBirth),
+      t.phone || '',
+      addressParts.join(', '),
+      countryRegion,
+      city,
+      t.role || 'Teacher',
+      extractMiddleSixDigits(t.teacherCode)
+    ];
+  });
+
+  const csvBody = [headers, ...rows]
+    .map((row) => row.map(escapeCsvCell).join(','))
+    .join('\r\n');
+
+  const blob = new Blob([`\uFEFF${csvBody}`], {
+    type: 'text/csv;charset=utf-8;'
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const today = new Date().toISOString().split('T')[0];
+  link.href = url;
+  link.setAttribute('download', `ARDM_Biometric_Teachers_${today}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
 const TeacherDirectoryView = ({ onSelectTeacher }) => {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);
@@ -123,13 +210,13 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
   const [toast, setToast] = useState(null);
 
   // Status Tabs, Filters & Sorting State
-  const [statusTab, setStatusTab] = useState('Active'); // 'Active' | 'Pending' | 'Inactive'
-  const [categoryFilter, setCategoryFilter] = useState('All'); // 'All' | 'Teaching' | 'Non-Teaching'
-  const [roleFilter, setRoleFilter] = useState('All'); // 'All' | 'SuperAdmin' | 'Admin' | 'Teacher'
+  const [statusTab, setStatusTab] = useState('Active');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [roleFilter, setRoleFilter] = useState('All');
   const [designationFilter, setDesignationFilter] = useState('All');
   const [sortBy, setSortBy] = useState('default');
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
+  const [viewMode, setViewMode] = useState('grid');
 
   // Menus, Selection, Quick Preview & Clipboard State
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -407,6 +494,14 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
     return exportTargetTeachers;
   };
 
+  const handleExportBiometricCsvAction = () => {
+    const list = getExportList();
+    if (!list) return;
+    setExportMenuOpen(false);
+    downloadBiometricDeviceCSV(list);
+    showToast(`${list.length} জনের বায়োমেট্রিক CSV ডাউনলোড হয়েছে`, 'success');
+  };
+
   const handleExportContacts = async () => {
     const list = getExportList();
     if (!list) return;
@@ -573,12 +668,28 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
                   {exportMenuOpen && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setExportMenuOpen(false)} />
-                      <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white text-slate-800 shadow-2xl border border-slate-200 p-2 z-50 space-y-1">
+                      <div className="absolute right-0 mt-2 w-68 rounded-2xl bg-white text-slate-800 shadow-2xl border border-slate-200 p-2 z-50 space-y-1">
                         <p className="px-3 py-1.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">
                           {selectMode
                             ? `নির্বাচিত ${exportTargetTeachers.length} জন ডাউনলোড`
                             : `ফিল্টারকৃত ${filteredTeachers.length} জন ডাউনলোড`}
                         </p>
+
+                        <button
+                          type="button"
+                          onClick={handleExportBiometricCsvAction}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-teal-50 text-left flex items-center gap-2.5 transition"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                            <Fingerprint size={16} />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-800">Biometric CSV (.csv)</p>
+                            <p className="text-[10px] font-semibold text-slate-400">
+                              হাজিরা মেশিন ইমপোর্ট ফরম্যাট
+                            </p>
+                          </div>
+                        </button>
 
                         <button
                           type="button"
@@ -762,6 +873,13 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
                   className="px-3 py-1.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/40 text-teal-200 text-[11px] font-black flex items-center gap-1.5 transition"
                 >
                   <Fingerprint size={13} /> হাজিরা
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportBiometricCsvAction}
+                  className="px-3 py-1.5 rounded-xl bg-teal-500/25 hover:bg-teal-500/40 border border-teal-300/40 text-teal-100 text-[11px] font-black flex items-center gap-1.5 transition"
+                >
+                  <FileSpreadsheet size={13} className="text-teal-200" /> Biometric CSV
                 </button>
                 <button
                   type="button"

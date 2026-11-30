@@ -63,16 +63,16 @@ export const toISODate = (dStr) => {
 export const toUiClass = (s) => String(s || '').replace(/\u09AF\u09BC/g, '\u09DF');
 export const toServerClass = (s) => String(s || '').replace(/\u09DF/g, '\u09AF\u09BC');
 
-export const CLASS_LIST_BN = ['প্লে', 'নার্সারি', 'কেজি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'];
+export const CLASS_LIST_BN = ['প্লে', 'নার্সারি', '১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম', '৯ম', '১০ম'];
 
 export const CLASS_EN_MAP = {
-  'প্লে': 'Play', 'নার্সারি': 'Nursery', 'কেজি': 'KG',
+  'প্লে': 'Play', 'নার্সারি': 'Nursery',
   '১ম': 'One', '২য়': 'Two', '৩য়': 'Three', '৪র্থ': 'Four', '৫ম': 'Five',
   '৬ষ্ঠ': 'Six', '৭ম': 'Seven', '৮ম': 'Eight', '৯ম': 'Nine', '১০ম': 'Ten'
 };
 
 export const CLASS_CODE_MAP = {
-  'প্লে': '99', 'নার্সারি': '00', 'কেজি': '98',
+  'প্লে': '99', 'নার্সারি': '00',
   '১ম': '01', '২য়': '02', '৩য়': '03', '৪র্থ': '04', '৫ম': '05',
   '৬ষ্ঠ': '06', '৭ম': '07', '৮ম': '08', '৯ম': '09', '১০ম': '10'
 };
