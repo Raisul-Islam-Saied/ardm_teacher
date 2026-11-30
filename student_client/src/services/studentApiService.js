@@ -331,4 +331,64 @@ export const studentAttendanceApi = {
     }
 };
 
+export const teacherAttendanceApi = {
+    async getDaily(params = {}) {
+        const res = await axiosClient.get('/attendance/daily', { params });
+        return res.data?.data || {};
+    },
+
+    async override(payload) {
+        const res = await axiosClient.put('/attendance/override', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async excuseLateOrDuty(payload) {
+        const res = await axiosClient.post('/attendance/excuse-late', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async getBulk(params = {}) {
+        const res = await axiosClient.get('/attendance/bulk', { params });
+        return res.data?.data || {};
+    },
+
+    async saveBulk(payload) {
+        const res = await axiosClient.put('/attendance/bulk', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async getMonthlySummary(params = {}) {
+        const res = await axiosClient.get('/attendance/my-summary', { params });
+        return res.data?.data || {};
+    },
+
+    async uploadUsb({ file, rawLogsText }) {
+        if (file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            const res = await axiosClient.post('/attendance/upload-usb-logs', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 60000
+            });
+            return { data: res.data?.data, message: res.data?.message };
+        }
+        const res = await axiosClient.post(
+            '/attendance/upload-usb-logs',
+            { rawLogsText },
+            { timeout: 60000 }
+        );
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async setSpecialDate(payload) {
+        const res = await axiosClient.post('/attendance/special-date', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    },
+
+    async runDailyAudit(payload = {}) {
+        const res = await axiosClient.post('/attendance/run-daily-audit', payload);
+        return { data: res.data?.data, message: res.data?.message };
+    }
+};
+
 export default studentApi;

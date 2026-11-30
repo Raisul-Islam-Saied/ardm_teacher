@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Calendar, CheckCircle2, Clock, Loader2, Shield, XCircle } from 'lucide-react';
+import { getStoredAuthUser } from '../services/axiosClient';
 import { teacherPortalApi } from '../services/studentApiService';
 
 const MONTHS_BN = [
@@ -35,6 +37,8 @@ const getApiErrorMessage = (error) =>
     error?.response?.data?.message || error?.message || 'মাসিক হাজিরা লোড করা যায়নি।';
 
 export default function TeacherMonthlyAttendancePanel({ teacherId }) {
+    const navigate = useNavigate();
+    const targetTeacherId = teacherId || getStoredAuthUser()?._id;
     const now = new Date();
     const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
     const [selectedYear, setSelectedYear] = useState(now.getFullYear());
@@ -112,6 +116,15 @@ export default function TeacherMonthlyAttendancePanel({ teacherId }) {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2.5">
+                    {targetTeacherId && (
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/teacher/${targetTeacherId}/attendance`)}
+                            className="rounded-xl bg-[#060D1F] px-3 py-2.5 text-[11px] font-black text-[#F7E09A] transition hover:bg-slate-800"
+                        >
+                            পূর্ণ হাজিরা
+                        </button>
+                    )}
                     <select
                         aria-label="হাজিরার মাস"
                         value={selectedMonth}

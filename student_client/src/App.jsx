@@ -14,6 +14,7 @@ import TeacherAssignClassView from "./views/TeacherAssignClassView";
 import TeacherDirectoryView from "./views/TeacherDirectoryView";
 import TeacherProfileDetailView from "./views/TeacherProfileDetailView";
 import StudentAttendanceDetailView from "./views/StudentAttendanceDetailView";
+import TeacherAttendanceDetailView from "./views/TeacherAttendanceDetailView";
 function App() {
   const [maintenanceMode, setMaintenanceMode] = useState(
     () => Boolean(getPortalSettings().maintenanceMode)
@@ -60,6 +61,7 @@ function App() {
         <Route path="/promote" element={<Index />} />
         <Route path="/settings" element={<Index />} />
         <Route path="/attendance" element={<Index />} />
+        <Route path="/teacher/attendance" element={<Index />} />
         <Route path="/search" element={<Index />} />
         <Route path="/admission" element={<Index />} />
         <Route path="/admission/:step" element={<Index />} />
@@ -73,6 +75,7 @@ function App() {
         <Route path="/result" element={<Result />} />
         <Route path="/teacher" element={<TeacherDirectoryView />} />
         <Route path="/teacher/assign-class" element={<TeacherAssignClassView />} />
+        <Route path="/teacher/:id/attendance" element={<TeacherAttendanceDetailView />} />
         <Route path="/teacher/:id" element={<TeacherProfileDetailView />} />
         <Route path="/topper-finder" element={<TopperFinder />} />
         <Route path="/result-analysis" element={<ResultAnalysisDashboard />} />
