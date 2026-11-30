@@ -290,6 +290,162 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
     w.document.close();
   };
 
+  const stripBiometricCommas = (val) =>
+    String(val ?? '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const splitStudentBiometricName = (rawName, maxLen = 24) => {
+    const cleanName = stripBiometricCommas(rawName);
+    if (!cleanName) return { firstName: '', lastName: '' };
+    if (cleanName.length <= maxLen) {
+      return { firstName: cleanName, lastName: '' };
+    }
+
+    const parts = cleanName.split(' ').filter(Boolean);
+    let first = '';
+    let last = '';
+
+    if (parts.length === 3) {
+      first = parts.slice(0, 2).join(' ');
+      last = parts.slice(2).join(' ');
+    } else if (parts.length === 4) {
+      first = parts.slice(0, 2).join(' ');
+      last = parts.slice(2, 4).join(' ');
+    } else if (parts.length > 1) {
+      last = parts[parts.length - 1];
+      first = parts.slice(0, -1).join(' ');
+    } else {
+      first = cleanName.slice(0, maxLen);
+      last = cleanName.slice(maxLen, maxLen * 2);
+    }
+
+    if (first.length > maxLen) {
+      const overflow = first.slice(maxLen).trim();
+      first = first.slice(0, maxLen).trim();
+      last = [overflow, last].filter(Boolean).join(' ').trim();
+    }
+
+    return {
+      firstName: first.slice(0, maxLen).trim(),
+      lastName: last.slice(0, maxLen).trim()
+    };
+  };
+
+  const extractStudentMiddleSixDigits = (rawId) => {
+    const digits = String(rawId ?? '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.length <= 6) return digits;
+    const start = Math.floor((digits.length - 6) / 2);
+    return digits.slice(start, start + 6);
+  };
+
+  const formatStudentBiometricDate = (raw) => {
+    if (!raw) return '';
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return String(raw).slice(0, 10);
+    return dt.toISOString().split('T')[0];
+  };
+
+ const handleExportBiometricCSV = () => {
+    if (!checkExportPermission()) return;
+
+    const dataToExport = getFilteredData();
+    if (!dataToExport || dataToExport.length === 0) {
+      return showToast('বায়োমেট্রিক CSV ডাউনলোড করার জন্য কোনো ডাটা নেই!', 'error');
+    }
+
+    const headers = [
+      'Emp ID',
+      'First Name',
+      'Last Name',
+      'Department',
+      'Position',
+      'Gender',
+      'Card Number',
+      'Hired Date',
+      'Email Address',
+      'Title',
+      'Birthday',
+      'Phone',
+      'Address',
+      'Termination Date',
+      'Termination Reason',
+      'Country and Region',
+      'City',
+      'Privilege',
+      'Password'
+    ];
+
+    const rows = dataToExport.map((s) => {
+      const addr = s.presentAddress || {};
+      const empId = s.biometricDeviceId ?? s.BiometricId ?? '';
+      const rawName = s.fullNameEng || s.StudentNameEn || s.fullNameBng || s.StudentNameBn || '';
+      const { firstName, lastName } = splitStudentBiometricName(rawName, 24);
+      const department = s.classEn || s.ClassEn || s.classBn || s.ClassBn || 'Student';
+      const rollVal = s.roll ?? s.Roll;
+      const position = rollVal !== undefined && rollVal !== null && String(rollVal) !== ''
+        ? `Roll ${rollVal}`
+        : 'Student';
+      const genderVal = s.gender || s.Gender || '';
+      const cardNumber = '';
+      const hiredDate = '';
+      const emailVal = '';
+      const titleVal = '';
+      const birthdayVal = formatStudentBiometricDate(s.dateOfBirth || s.DOB);
+      const phoneVal = (s.phone || s.WhatsApp) ? String(s.phone || s.WhatsApp).trim() : '';
+      const englishHouseName =
+        addr.houseNameEn ||
+        s.HouseNameEn ||
+        (addr.houseNameBn && !/[\u0980-\u09FF]/.test(addr.houseNameBn) ? addr.houseNameBn : '') ||
+        (s.HouseNameBn && !/[\u0980-\u09FF]/.test(s.HouseNameBn) ? s.HouseNameBn : '');
+      const terminationDate = '';
+      const terminationReason = '';
+      const countryRegion =
+        addr.divisionEn || s.DivisionEn || addr.districtEn || s.DistrictEn || 'Bangladesh';
+      const city =
+        addr.upazilaEn || s.UpazilaEn || addr.districtEn || s.DistrictEn || '';
+      const privilegeVal = 'User';
+      const passwordVal = extractStudentMiddleSixDigits(s.studentCode || s.ID);
+
+      return [
+        empId,
+        firstName,
+        lastName,
+        department,
+        position,
+        genderVal,
+        cardNumber,
+        hiredDate,
+        emailVal,
+        titleVal,
+        birthdayVal,
+        phoneVal,
+        englishHouseName,
+        terminationDate,
+        terminationReason,
+        countryRegion,
+        city,
+        privilegeVal,
+        passwordVal
+      ]
+        .map((f) => stripBiometricCommas(f))
+        .join(',');
+    });
+
+    const csvContent =
+      'data:text/csv;charset=utf-8,\uFEFF' +
+      headers.join(',') +
+      '\n' +
+      rows.join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.href = encodedUri;
+    link.download = `Biometric_Students_${new Date().toLocaleDateString()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast(`${dataToExport.length} জনের বায়োমেট্রিক CSV ডাউনলোড হয়েছে`, 'success');
+  };
+
   const handleExportExcel = () => {
     if (!checkExportPermission()) return;
 
@@ -983,6 +1139,7 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
   return {
     handleExportTablePDF,
     handleExportExcel,
+    handleExportBiometricCSV,
     handleCopyAllIds,
     handleExportContacts,
     handleExportPDF,

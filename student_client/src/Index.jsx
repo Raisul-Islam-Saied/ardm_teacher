@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   Contact,
   Copy,
+  FileSpreadsheet,
   FileText,
   Filter,
   Fingerprint,
@@ -77,7 +78,7 @@ const Index = () => {
     filteredList, siblingsOfDetail,
     students,
     handleSave, handleDelete,
-    handleExportTablePDF, handleExportExcel, handleCopyAllIds,
+    handleExportTablePDF, handleExportExcel, handleExportBiometricCSV, handleCopyAllIds,
     handleExportContacts, handleExportPDF, handleExportAllIDCards,
     checkExportPermission
   } = useStudentController();
@@ -524,6 +525,7 @@ const Index = () => {
                       { icon: Printer, label: 'PDF Info', gradient: 'linear-gradient(135deg,#C2410C,#F97316)', glow: '#F97316', onClick: handleExportPDF },
                       { icon: Layers, label: 'Table', gradient: 'linear-gradient(135deg,#1E3A8A,#3B82F6)', glow: '#3B82F6', onClick: handleExportTablePDF },
                       { icon: IdCard, label: 'ID Card', gradient: 'linear-gradient(135deg,#5B21B6,#8B5CF6)', glow: '#8B5CF6', onClick: handleExportAllIDCards },
+                      { icon: FileSpreadsheet, label: 'Bio CSV', gradient: 'linear-gradient(135deg,#0F766E,#14B8A6)', glow: '#14B8A6', onClick: handleExportBiometricCSV },
                       { icon: Printer, label: 'Smart PDF', gradient: 'linear-gradient(135deg,#4F46E5,#818CF8)', glow: '#818CF8', onClick: () => { if (checkExportPermission()) setIsPdfModalOpen(true); } },
                       { icon: Contact, label: 'Contact', gradient: 'linear-gradient(135deg,#0E7490,#22D3EE)', glow: '#22D3EE', onClick: handleExportContacts },
                     ];
