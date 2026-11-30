@@ -1,9 +1,10 @@
 const ApiError = require('../utils/ApiError');
 const {
-    createSmtpTransport,
-    getSafeSmtpFailureMessage,
-    logSmtpFailure
-} = require('./smtpTransport.service');
+    assertGmailConfigured,
+    sendGmailMessage,
+    getSafeGmailFailureMessage,
+    logGmailFailure
+} = require('./gmailApi.service');
 
 const MONTH_NAMES_BN = [
     'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
@@ -226,14 +227,7 @@ const buildPayrollEmail = ({ teacher, salary, month, year, records = [] }) => {
 };
 
 const sendPayrollEmails = async (messages) => {
-    const { transporter, from } = createSmtpTransport();
-    try {
-        await transporter.verify();
-    } catch (error) {
-        transporter.close();
-        logSmtpFailure('[PAYROLL_EMAIL_SMTP_VERIFY_FAILED]', error);
-        throw new ApiError(502, getSafeSmtpFailureMessage(error));
-    }
+    assertGmailConfigured();
 
     const results = new Array(messages.length);
     let nextIndex = 0;
@@ -242,8 +236,7 @@ const sendPayrollEmails = async (messages) => {
             const index = nextIndex++;
             const message = messages[index];
             try {
-                await transporter.sendMail({
-                    from,
+                await sendGmailMessage({
                     to: message.email,
                     subject: message.subject,
                     html: message.html,
@@ -255,27 +248,23 @@ const sendPayrollEmails = async (messages) => {
                     accepted: true
                 };
             } catch (error) {
-                logSmtpFailure('[PAYROLL_EMAIL_DELIVERY_FAILED]', error, message.teacherId);
+                logGmailFailure('[PAYROLL_EMAIL_DELIVERY_FAILED]', error, message.teacherId);
                 results[index] = {
                     teacherId: message.teacherId,
                     teacherName: message.teacherName,
                     accepted: false,
-                    reason: getSafeSmtpFailureMessage(error)
+                    reason: getSafeGmailFailureMessage(error)
                 };
             }
         }
     };
 
-    try {
-        await Promise.all(Array.from({ length: Math.min(3, messages.length) }, sendWorker));
-        return results;
-    } finally {
-        transporter.close();
-    }
+    await Promise.all(Array.from({ length: Math.min(3, messages.length) }, sendWorker));
+    return results;
 };
 
 module.exports = {
     buildPayrollEmail,
     sendPayrollEmails,
-    getSafeSmtpFailureMessage
+    getSafeGmailFailureMessage
 };
