@@ -275,7 +275,7 @@ export default function Step2ParentsAcademic({
         }
 
         const examination = getGroupDropdownOptions(group).examinations
-            .find((option) => option.label === examLabel);
+            .find((option) => option.value === examLabel || option.label === examLabel);
         if (!examination) return;
 
         const degree = DEGREE_LEVELS.find((item) => item.key === examination.degreeLevel);
@@ -522,7 +522,9 @@ export default function Step2ParentsAcademic({
                                             : ['Division', 'Class'].includes(resultType)
                                                 ? `${resultType}_${item.resultGrade}`
                                                 : resultType;
-                                        const selectedExamination = groupOptions.examinations.find((option) => option.label === item.examTitle);
+                                        const selectedExamination = groupOptions.examinations.find(
+                                            (option) => option.label === item.examTitle || option.value === item.examTitle
+                                        );
                                         const subjectOptions = group.id === 'secondary'
                                             ? groupOptions.subjects.filter((option) => (
                                                 /vocational/i.test(item.examTitle || '')
@@ -542,7 +544,7 @@ export default function Step2ParentsAcademic({
                                                 labelEng="Examination"
                                                 labelBng="পরীক্ষা"
                                                 variant="erp"
-                                                value={item.examTitle}
+                                                value={selectedExamination?.value || item.examTitle || ''}
                                                 onChange={(e) => handleUpdateExamination(item.id, group, e.target.value)}
                                                 options={groupOptions.examinations}
                                                 placeholder="Select"
