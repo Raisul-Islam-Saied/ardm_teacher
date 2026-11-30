@@ -220,6 +220,48 @@ export default function useStudentController() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?._id, currentUser?.teacherCode, pathname]);
 
+  useEffect(() => {
+    if (!currentUser || !studentId || isEdit || detailData) return undefined;
+
+    let cancelled = false;
+    setLoading(true);
+    studentApi.getById(studentId)
+      .then((result) => {
+        if (cancelled) return;
+        const documents = [
+          result?.student,
+          ...(Array.isArray(result?.siblings) ? result.siblings : [])
+        ].filter(Boolean);
+        const loadedStudents = toUiStudents(documents);
+        setStudents((previous) => {
+          const merged = new Map(
+            previous.map((student) => [String(student._id || student.ID), student])
+          );
+          loadedStudents.forEach((student) => {
+            merged.set(String(student._id || student.ID), student);
+          });
+          const next = Array.from(merged.values());
+          try { localStorage.setItem(STUDENTS_CACHE_KEY, JSON.stringify(next)); } catch (e) {}
+          return next;
+        });
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setToast({
+            show: true,
+            msg: extractApiErrorMessage(error, 'শিক্ষার্থীর তথ্য লোড করা যায়নি।'),
+            type: 'error'
+          });
+          setTimeout(() => setToast((previous) => ({ ...previous, show: false })), 3000);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [currentUser?._id, currentUser?.teacherCode, studentId, isEdit, detailData]);
+
   // হোম পেজে ফিরলে আগের স্ক্রল পজিশন রিস্টোর করা
   useEffect(() => {
     if (pathname === '/') {
