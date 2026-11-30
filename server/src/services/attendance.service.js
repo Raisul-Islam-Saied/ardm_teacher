@@ -20,6 +20,19 @@ const isProtectedManualAttendance = (record) => Boolean(
     ].includes(record.status)
 );
 
+const parseBiometricPunchTime = (punchTime) => {
+    if (punchTime instanceof Date || typeof punchTime === 'number') {
+        return moment.tz(punchTime, 'Asia/Dhaka');
+    }
+    if (moment.isMoment(punchTime)) {
+        return punchTime.clone().tz('Asia/Dhaka');
+    }
+    if (typeof punchTime === 'string') {
+        return moment.tz(punchTime, moment.ISO_8601, true, 'Asia/Dhaka');
+    }
+    return moment.invalid();
+};
+
 // ১. ডায়নামিক সেটিংস ও স্পেশাল ডেট অনুযায়ী পাঞ্চ মূল্যায়ন
 const evaluatePunchStatus = async (
     punchMoment,
@@ -118,7 +131,7 @@ const processBiometricPunch = async ({ biometricDeviceId, teacherId, punchTime, 
         throw new ApiError(404, `বায়োমেট্রিক আইডি (${biometricDeviceId || teacherId}) দিয়ে কোনো শিক্ষক খুঁজে পাওয়া যায়নি!`);
     }
 
-    const punchMoment = punchTime ? moment.tz(punchTime, 'Asia/Dhaka') : moment.tz('Asia/Dhaka');
+    const punchMoment = punchTime ? parseBiometricPunchTime(punchTime) : moment.tz('Asia/Dhaka');
     if (!punchMoment.isValid()) {
         throw new ApiError(400, 'পাঞ্চ টাইম ফরম্যাট সঠিক নয়!');
     }
@@ -214,18 +227,24 @@ const parseAndSyncRawZKTecoLogs = async (rawTextContent, source = 'ZKTeco_Device
     let processedCount = 0;
     let skippedCount = 0;
     const affectedDates = new Set();
+    const results = [];
 
     for (const line of lines) {
         const trimmed = line.trim();
         const whitespaceMatch = trimmed.match(/^(\d+)\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
         const separatorMatch = trimmed.match(/^(\d+)[,\t;]\s*(\d{4}[-/.]\d{2}[-/.]\d{2})[,\t;\s]+\s*(\d{2}:\d{2}(?::\d{2})?)/);
-        const match = whitespaceMatch || separatorMatch;
+        let pin = null;
+        let timeStr = null;
 
-        if (match) {
-            const pin = parseInt(match[1], 10);
-            const timeStr = separatorMatch
-                ? `${match[2].replace(/[/.]/g, '-')} ${match[3]}`
-                : match[2];
+        if (whitespaceMatch) {
+            pin = parseInt(whitespaceMatch[1], 10);
+            timeStr = whitespaceMatch[2];
+        } else if (separatorMatch) {
+            pin = parseInt(separatorMatch[1], 10);
+            timeStr = `${separatorMatch[2].replace(/[/.]/g, '-')} ${separatorMatch[3]}`;
+        }
+
+        if (pin !== null && timeStr) {
             const datePart = timeStr.split(/\s+/)[0];
 
             try {
@@ -237,14 +256,34 @@ const parseAndSyncRawZKTecoLogs = async (rawTextContent, source = 'ZKTeco_Device
                 if (!res.alreadyPunched) {
                     processedCount++;
                     affectedDates.add(datePart);
+                    results.push({
+                        key: `${pin}|${timeStr}`,
+                        status: 'saved',
+                        reason: res.message
+                    });
                 } else {
                     skippedCount++;
+                    results.push({
+                        key: `${pin}|${timeStr}`,
+                        status: 'duplicate',
+                        reason: res.message
+                    });
                 }
             } catch (err) {
                 skippedCount++;
+                results.push({
+                    key: `${pin}|${timeStr}`,
+                    status: 'skipped',
+                    reason: err?.message || 'Unknown attendance processing error'
+                });
             }
         } else {
             skippedCount++;
+            results.push({
+                key: trimmed,
+                status: 'skipped',
+                reason: 'Invalid K40 log format'
+            });
         }
     }
 
@@ -259,7 +298,8 @@ const parseAndSyncRawZKTecoLogs = async (rawTextContent, source = 'ZKTeco_Device
         totalLinesRead: lines.length,
         newlySyncedPunches: processedCount,
         skippedOrDuplicateLines: skippedCount,
-        affectedDates: Array.from(affectedDates)
+        affectedDates: Array.from(affectedDates),
+        results
     };
 };
 
@@ -459,6 +499,7 @@ const recoverMissedDailyAuditsOnBoot = async () => {
 module.exports = {
     timeStringToMinutes,
     isProtectedManualAttendance,
+    parseBiometricPunchTime,
     evaluatePunchStatus,
     processBiometricPunch,
     parseAndSyncRawZKTecoLogs,

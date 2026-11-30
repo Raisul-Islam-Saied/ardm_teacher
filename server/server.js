@@ -10,7 +10,8 @@ process.on('uncaughtException', (err) => {
     process.exit(1);
 });
 
-moment.tz.setDefault(process.env.TIMEZONE || 'Asia/Dhaka');
+const SERVER_TIMEZONE = process.env.TIMEZONE || 'Asia/Dhaka';
+moment.tz.setDefault(SERVER_TIMEZONE);
 
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/ardm_enterprise_db';
@@ -21,7 +22,7 @@ connectDB(MONGO_URI).then(() => {
 
     server = app.listen(PORT, () => {
         console.log(`🚀 ARDM Enterprise Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
-        console.log(`🕒 System Timezone locked to: ${moment.tz.guess()} (${moment().format('YYYY-MM-DD hh:mm:ss A')})`);
+        console.log(`🕒 System Timezone locked to: ${SERVER_TIMEZONE} (${moment().format('YYYY-MM-DD hh:mm:ss A')})`);
     });
 });
 

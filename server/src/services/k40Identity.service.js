@@ -42,7 +42,7 @@ const resolveK40PunchOwners = async (devicePins) => {
     const numericIdentifiers = identifiers.map(Number);
     const [teachers, students] = await Promise.all([
         Teacher.find({ biometricDeviceId: { $in: numericIdentifiers } })
-            .select('_id biometricDeviceId')
+            .select('_id biometricDeviceId fullNameEng fullNameBng designation')
             .lean(),
         Student.find({
             status: 'Active',
@@ -52,7 +52,7 @@ const resolveK40PunchOwners = async (devicePins) => {
                 { biometricDeviceId: { $in: numericIdentifiers } }
             ]
         })
-            .select('_id studentCode biometricDeviceId')
+            .select('_id studentCode biometricDeviceId fullNameEng fullNameBng classBn roll')
             .lean()
     ]);
 
