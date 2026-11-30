@@ -31,6 +31,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+const DEFAULT_ADDRESS_FIELDS = {
+    houseNameBn: 'আবদুস ছমদ মেম্বর বাড়ি',
+    houseNameEn: 'Abdus chamad member house',
+    villageBn: 'মীরেরখীল',
+    villageEn: 'mirerkhil',
+    postOffice: 'sarafbhata',
+    postCode: '4360'
+};
+
 const ADDRESS_TEXT_FIELDS = [
     ['houseNameBn', 'বাড়ির নাম (বাংলা)'],
     ['houseNameEn', 'বাড়ির নাম (ইংরেজি)'],
@@ -161,6 +170,30 @@ export default function Step3AddressContact({
     const [lookupError, setLookupError] = useState('');
     const [areaLookupError, setAreaLookupError] = useState('');
     const [lookupRetry, setLookupRetry] = useState(0);
+
+    useEffect(() => {
+        const applyDefaults = (address = {}) => {
+            let changed = false;
+            const updated = { ...address };
+            Object.entries(DEFAULT_ADDRESS_FIELDS).forEach(([key, defaultVal]) => {
+                if (!updated[key]) {
+                    updated[key] = defaultVal;
+                    changed = true;
+                }
+            });
+            return { updated, changed };
+        };
+
+        const presentCheck = applyDefaults(formData.presentAddress);
+        if (presentCheck.changed) {
+            onUpdateField('presentAddress', presentCheck.updated);
+        }
+
+        const permanentCheck = applyDefaults(formData.permanentAddress);
+        if (permanentCheck.changed) {
+            onUpdateField('permanentAddress', permanentCheck.updated);
+        }
+    }, []);
 
     const presentDivision = findLocation(divisions, presentAddress.divisionEn, presentAddress.divisionBn);
     const permanentDivision = findLocation(divisions, permanentAddress.divisionEn, permanentAddress.divisionBn);
