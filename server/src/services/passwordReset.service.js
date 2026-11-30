@@ -2,10 +2,10 @@ const crypto = require('crypto');
 const Teacher = require('../models/Teacher');
 const ApiError = require('../utils/ApiError');
 const {
-    createSmtpTransport,
-    getSafeSmtpFailureMessage,
-    logSmtpFailure
-} = require('./smtpTransport.service');
+    sendGmailMessage,
+    getSafeGmailFailureMessage,
+    logGmailFailure
+} = require('./gmailApi.service');
 
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 
@@ -41,11 +41,10 @@ const buildPasswordResetUrl = (token) => {
     return url.toString();
 };
 
-const sendPasswordResetEmail = async ({ transporter, from, email, token }) => {
+const sendPasswordResetEmail = async ({ email, token }) => {
     const resetUrl = buildPasswordResetUrl(token);
     const safeResetUrl = resetUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    await transporter.sendMail({
-        from,
+    await sendGmailMessage({
         to: email,
         subject: 'পোর্টাল পাসওয়ার্ড রিসেট',
         text: `আপনার পোর্টাল পাসওয়ার্ড রিসেট করতে এই লিংকটি ১৫ মিনিটের মধ্যে খুলুন:\n${resetUrl}\n\nআপনি অনুরোধ না করলে এই ইমেইল উপেক্ষা করুন।`,
@@ -54,41 +53,27 @@ const sendPasswordResetEmail = async ({ transporter, from, email, token }) => {
 };
 
 const requestPasswordReset = async (email) => {
-    const { transporter, from } = createSmtpTransport();
+    const teacher = await Teacher.findOne({ email: String(email).trim().toLowerCase() })
+        .select('+passwordResetTokenHash +passwordResetExpires');
+    if (!teacher) return;
+
+    const reset = createPasswordResetToken();
+    teacher.passwordResetTokenHash = reset.tokenHash;
+    teacher.passwordResetExpires = reset.expiresAt;
+    await teacher.save({ validateBeforeSave: false });
+
     try {
-        try {
-            await transporter.verify();
-        } catch (error) {
-            logSmtpFailure('[PASSWORD_RESET_SMTP_VERIFY_FAILED]', error);
-            throw new ApiError(502, getSafeSmtpFailureMessage(error));
-        }
-
-        const teacher = await Teacher.findOne({ email: String(email).trim().toLowerCase() })
-            .select('+passwordResetTokenHash +passwordResetExpires');
-        if (!teacher) return;
-
-        const reset = createPasswordResetToken();
-        teacher.passwordResetTokenHash = reset.tokenHash;
-        teacher.passwordResetExpires = reset.expiresAt;
+        await sendPasswordResetEmail({
+            email: teacher.email,
+            token: reset.token
+        });
+    } catch (error) {
+        logGmailFailure('[PASSWORD_RESET_GMAIL_API_FAILED]', error);
+        teacher.passwordResetTokenHash = undefined;
+        teacher.passwordResetExpires = undefined;
         await teacher.save({ validateBeforeSave: false });
-
-        try {
-            await sendPasswordResetEmail({
-                transporter,
-                from,
-                email: teacher.email,
-                token: reset.token
-            });
-        } catch (error) {
-            logSmtpFailure('[PASSWORD_RESET_EMAIL_DELIVERY_FAILED]', error);
-            teacher.passwordResetTokenHash = undefined;
-            teacher.passwordResetExpires = undefined;
-            await teacher.save({ validateBeforeSave: false });
-            if (error instanceof ApiError) throw error;
-            throw new ApiError(502, getSafeSmtpFailureMessage(error));
-        }
-    } finally {
-        transporter.close();
+        if (error instanceof ApiError) throw error;
+        throw new ApiError(502, getSafeGmailFailureMessage(error));
     }
 };
 

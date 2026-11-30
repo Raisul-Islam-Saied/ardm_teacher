@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {
     buildPayrollEmail,
-    getSafeSmtpFailureMessage
+    getSafeGmailFailureMessage
 } = require('./src/services/payrollEmail.service');
 
 const email = buildPayrollEmail({
@@ -48,7 +48,7 @@ assert.match(email.html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/)
 assert.doesNotMatch(email.html, /<script>/i);
 assert.match(email.html, /ব্যবহৃত কোটা/);
 assert.match(email.html, /৳ ২৮,৬০০/);
-assert.match(getSafeSmtpFailureMessage({ code: 'EAUTH', responseCode: 535 }), /SMTP_USER/);
-assert.match(getSafeSmtpFailureMessage({ code: 'ENOTFOUND' }), /SMTP_HOST/);
+assert.match(getSafeGmailFailureMessage({ code: 'INVALID_GRANT' }), /refresh token/);
+assert.match(getSafeGmailFailureMessage({ responseCode: 403 }), /Gmail API অনুমতি নেই/);
 
 console.log('Payroll email rendering passed: personalized data, attendance, quota, salary, and HTML escaping.');

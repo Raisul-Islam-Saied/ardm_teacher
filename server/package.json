@@ -13,6 +13,7 @@
     "test:auth-session": "node test_auth_session.js",
     "test:auth-login": "node test_auth_login.js",
     "test:password-reset": "node test_password_reset.js",
+    "test:gmail-api": "node test_gmail_api.js",
     "test:payroll:email": "node test_payroll_email.js"
   },
   "dependencies": {
@@ -32,8 +33,7 @@
     "mongoose": "^8.3.2",
     "morgan": "^1.10.0",
     "multer": "^2.5.0",
-    "node-cron": "^3.0.3",
-    "nodemailer": "^10.6.1"
+    "node-cron": "^3.0.3"
   },
   "devDependencies": {
     "nodemon": "^3.1.0"
