@@ -19,6 +19,7 @@ const systemRoutes = require('./routes/system.routes');
 const resultsRoutes = require('./routes/results.routes');
 const integrationRoutes = require('./routes/integration.routes');
 const { zkTecoHandshake, zkTecoReceiveLogs } = require('./controllers/attendance.controller');
+const crypto = require('crypto');
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174')
@@ -66,6 +67,59 @@ app.use(cookieParser());
 app.use(mongoSanitize());
 app.use(hpp());
 
+const getK40BridgeSecret = () => (
+    process.env.K40_BRIDGE_SECRET
+    || process.env.BIOMETRIC_DEVICE_SECRET
+    || process.env.ADMS_SECRET
+);
+
+const k40BridgeGuard = (req, res, next) => {
+    const secret = getK40BridgeSecret();
+    if (!secret) {
+        return res.status(503).type('text/plain').send('K40_BRIDGE_SECRET is not configured');
+    }
+
+    const providedSecret = req.get('x-device-secret');
+    if (typeof providedSecret !== 'string' || providedSecret.length === 0) {
+        return res.status(401).type('text/plain').send('Missing device secret');
+    }
+
+    const providedBuffer = Buffer.from(providedSecret);
+    const secretBuffer = Buffer.from(secret);
+    const secretMatches = providedBuffer.length === secretBuffer.length
+        && crypto.timingSafeEqual(providedBuffer, secretBuffer);
+    if (!secretMatches) {
+        return res.status(401).type('text/plain').send('Invalid device secret');
+    }
+
+    // POST requests from the production bridge are HMAC-signed to prevent replay.
+    if (req.method === 'POST') {
+        const timestamp = req.get('x-bridge-timestamp');
+        const signature = req.get('x-bridge-signature');
+        if (!timestamp || !signature) {
+            return res.status(401).type('text/plain').send('Missing bridge signature');
+        }
+
+        const timestampValue = Number(timestamp);
+        if (!Number.isSafeInteger(timestampValue) || Math.abs(Date.now() - timestampValue) > 5 * 60 * 1000) {
+            return res.status(401).type('text/plain').send('Bridge timestamp expired');
+        }
+
+        const body = typeof req.body === 'string' ? req.body : '';
+        const expectedSignature = crypto.createHmac('sha256', secret)
+            .update(`${timestamp}\n${body}`)
+            .digest('hex');
+        if (
+            signature.length !== expectedSignature.length
+            || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
+        ) {
+            return res.status(401).type('text/plain').send('Invalid bridge signature');
+        }
+    }
+
+    return next();
+};
+
 if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
 }
@@ -92,8 +146,8 @@ app.get('/health', (req, res) => {
 });
 
 // ZKTeco K40 Native ADMS Routes
-app.get('/iclock/cdata', zkTecoHandshake);
-app.post('/iclock/cdata', zkTecoReceiveLogs);
+app.get('/iclock/cdata', k40BridgeGuard, zkTecoHandshake);
+app.post('/iclock/cdata', k40BridgeGuard, zkTecoReceiveLogs);
 app.get('/iclock/getrequest', (req, res) => {
     res.status(200).type('text/plain').send('OK');
 });

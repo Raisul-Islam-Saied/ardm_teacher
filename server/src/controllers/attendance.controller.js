@@ -225,6 +225,7 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
     let studentSynced = 0;
     const affectedDates = new Set();
     const parsedEntries = [];
+    const ackItems = [];
     const rawLines = rawBody.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
 
     for (const line of rawLines) {
@@ -239,9 +240,10 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
             .map((part, index) => index === 0 ? part : String(part).padStart(2, '0'))
             .join('-');
         const timeParts = dateTimeMatch[2].split(':');
+        const seconds = timeParts[2] ? String(timeParts[2]).padStart(2, '0') : '00';
         const punchMoment = moment.tz(
-            `${isoDate} ${String(timeParts[0]).padStart(2, '0')}:${String(timeParts[1]).padStart(2, '0')}`,
-            'YYYY-MM-DD HH:mm',
+            `${isoDate} ${String(timeParts[0]).padStart(2, '0')}:${String(timeParts[1]).padStart(2, '0')}:${seconds}`,
+            'YYYY-MM-DD HH:mm:ss',
             true,
             'Asia/Dhaka'
         );
@@ -263,12 +265,62 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
         const student = owner.record;
 
         const dayState = await getDayState(punchMoment.format('YYYY-MM-DD'));
-        if (dayState.isHoliday) continue;
+        if (dayState.isHoliday) {
+            ackItems.push({
+                key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
+                status: 'skipped_terminal',
+                reason: 'Holiday',
+                type: 'student',
+                id: deviceId,
+                name: student.fullNameEng || student.fullNameBng || 'Unknown',
+                time: punchMoment.format('YYYY-MM-DD HH:mm:ss')
+            });
+            continue;
+        }
         const evaluation = evaluateStudentPunch(punchMoment, dayState.policy);
         const date = punchMoment.format('YYYY-MM-DD');
         const existing = await StudentAttendance.findOne({ studentId: student._id, date }).lean();
-        if (existing?.isManuallyEdited) continue;
-        if (existing?.status === 'Present' && evaluation.status === 'Absent') continue;
+        if (existing?.isManuallyEdited) {
+            ackItems.push({
+                key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
+                status: 'skipped_terminal',
+                reason: 'Record was manually edited',
+                type: 'student',
+                id: deviceId,
+                name: student.fullNameEng || student.fullNameBng || 'Unknown',
+                time: punchMoment.format('YYYY-MM-DD HH:mm:ss')
+            });
+            continue;
+        }
+        if (existing?.status === 'Present' && evaluation.status === 'Absent') {
+            ackItems.push({
+                key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
+                status: 'duplicate',
+                reason: 'An earlier Present punch is already recorded',
+                type: 'student',
+                id: deviceId,
+                name: student.fullNameEng || student.fullNameBng || 'Unknown',
+                time: punchMoment.format('YYYY-MM-DD HH:mm:ss')
+            });
+            continue;
+        }
+        if (
+            existing?.status === 'Present'
+            && evaluation.status === 'Present'
+            && existing.punchTime
+            && !punchMoment.isBefore(moment(existing.punchTime))
+        ) {
+            ackItems.push({
+                key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
+                status: 'duplicate',
+                reason: 'This student already has an earlier or matching Present punch',
+                type: 'student',
+                id: deviceId,
+                name: student.fullNameEng || student.fullNameBng || 'Unknown',
+                time: punchMoment.format('YYYY-MM-DD HH:mm:ss')
+            });
+            continue;
+        }
         const punchTimeToSave = existing?.status === 'Present' && evaluation.status === 'Present'
             ? (existing.punchTime
                 ? (moment(existing.punchTime).isBefore(punchMoment) ? existing.punchTime : punchMoment.toDate())
@@ -299,11 +351,50 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
         );
         affectedDates.add(date);
         studentSynced++;
+        ackItems.push({
+            key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
+            status: 'saved',
+            reason: evaluation.status,
+            type: 'student',
+            id: deviceId,
+            name: student.fullNameEng || student.fullNameBng || 'Unknown',
+            time: punchMoment.format('YYYY-MM-DD HH:mm:ss')
+        });
     }
 
     for (const date of affectedDates) {
         await syncClassWorkingDayForDate(date, null, null);
         await reconcileStudentDay({ date });
+    }
+
+    if (req.get('x-bridge-format') === 'json') {
+        const acknowledgedKeys = new Set(ackItems.map((item) => item.key));
+        const teacherResults = new Map((syncResult.results || []).map((item) => [item.key, item]));
+        for (const { deviceId, punchMoment } of parsedEntries) {
+            const key = `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`;
+            if (acknowledgedKeys.has(key)) continue;
+
+            const owner = ownerMap.get(deviceId);
+            const teacherResult = teacherResults.get(key);
+            ackItems.push({
+                key,
+                id: deviceId,
+                time: punchMoment.format('YYYY-MM-DD HH:mm:ss'),
+                type: owner?.type || 'unknown',
+                name: owner?.record?.fullNameEng || owner?.record?.fullNameBng || 'Unregistered ID',
+                info: owner?.type === 'student'
+                    ? `Class: ${owner.record.classBn || '-'}, Roll: ${owner.record.roll || '-'}`
+                    : (owner?.record?.designation || ''),
+                status: teacherResult?.status || (owner?.type === 'teacher' ? 'skipped' : 'unknown'),
+                reason: teacherResult?.reason || (owner ? 'No acknowledgement result' : 'Unregistered K40 ID')
+            });
+        }
+        const items = ackItems.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+        return res.status(200).json({
+            ok: true,
+            synced: syncResult.newlySyncedPunches + studentSynced,
+            items
+        });
     }
 
     res.set('Content-Type', 'text/plain');
