@@ -14,6 +14,8 @@
     "test:auth-login": "node test_auth_login.js",
     "test:password-reset": "node test_password_reset.js",
     "test:gmail-api": "node test_gmail_api.js",
+    "test:teacher-notifications": "node test_teacher_notification_email.js",
+    "test:email-outbox": "node test_email_outbox_job.js",
     "test:payroll:email": "node test_payroll_email.js"
   },
   "dependencies": {

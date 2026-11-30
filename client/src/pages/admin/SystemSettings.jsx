@@ -21,7 +21,8 @@ import {
     Plus,
     Trash2,
     Building2,
-    Sparkles
+    Sparkles,
+    Mail
 } from 'lucide-react';
 import { INSTITUTION_INFO } from '@constants/app.constants';
 import {
@@ -48,13 +49,22 @@ const DEFAULT_SYSTEM_POLICY = {
     salaryMonthDivisor: '30',
     useExactCalendarDays: true,
     madrasahNameBng: INSTITUTION_INFO.nameBng,
-    madrasahNameEng: INSTITUTION_INFO.nameEng
+    madrasahNameEng: INSTITUTION_INFO.nameEng,
+    notificationPolicy: {
+        emailEnabled: true,
+        teacher: {
+            onRegisterEmail: true,
+            onEditEmail: false,
+            onApprovalEmail: true
+        }
+    }
 };
 
 const SETTINGS_TABS = [
     { key: 'ATTENDANCE', labelBng: 'সকাল ৯:০০ গেট রুল ও ZKTeco K40', icon: Fingerprint },
     { key: 'QUOTA_PAYROLL', labelBng: '২.০ ফ্রি কোটা ও বেতন নীতিমালা', icon: Banknote },
     { key: 'HOLIDAYS', labelBng: 'সরকারি ও মাদ্রাসা ছুটির তালিকা', icon: Calendar },
+    { key: 'EMAIL_NOTIFICATIONS', labelBng: 'ইমেইল নোটিফিকেশন', icon: Mail },
     { key: 'SYSTEM_BACKUP', labelBng: 'প্রতিষ্ঠান তথ্য ও ডাটাবেস ব্যাকআপ', icon: ShieldCheck }
 ];
 
@@ -88,7 +98,15 @@ export default function SystemSettings() {
                     leaveQuotaWeight: String(settings.attendancePolicy?.leaveDeductionWeight ?? 1),
                     unexcusedAbsentDeductionDays: String(settings.attendancePolicy?.absentPenaltyDays ?? 1),
                     salaryMonthDivisor: String(settings.payrollPolicy?.daysInSalaryMonth ?? 30),
-                    useExactCalendarDays: settings.payrollPolicy?.useExactCalendarDays ?? true
+                    useExactCalendarDays: settings.payrollPolicy?.useExactCalendarDays ?? true,
+                    notificationPolicy: {
+                        emailEnabled: settings.notificationPolicy?.emailEnabled ?? true,
+                        teacher: {
+                            onRegisterEmail: settings.notificationPolicy?.teacher?.onRegisterEmail ?? true,
+                            onEditEmail: settings.notificationPolicy?.teacher?.onEditEmail ?? false,
+                            onApprovalEmail: settings.notificationPolicy?.teacher?.onApprovalEmail ?? true
+                        }
+                    }
                 });
                 setHolidays((specialDates || [])
                     .filter((date) => date.isHoliday)
@@ -111,6 +129,18 @@ export default function SystemSettings() {
 
     const updateField = (key, value) => {
         setPolicy((prev) => ({ ...prev, [key]: value }));
+    };
+
+    const updateEmailNotification = (key, value) => {
+        setPolicy((prev) => ({
+            ...prev,
+            notificationPolicy: key === 'emailEnabled'
+                ? { ...prev.notificationPolicy, emailEnabled: value }
+                : {
+                    ...prev.notificationPolicy,
+                    teacher: { ...prev.notificationPolicy.teacher, [key]: value }
+                }
+        }));
     };
 
     // ১. সিস্টেম পলিসি সেভ হ্যান্ডলার
@@ -503,6 +533,68 @@ export default function SystemSettings() {
                                 )}
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            )}
+
+            {activeTab === 'EMAIL_NOTIFICATIONS' && (
+                <div className="ledger-surface p-6 bg-paper-panel space-y-5 animate-fade-up">
+                    <div className="pb-3 border-b border-ink-faint">
+                        <span className="font-mono text-[10px] uppercase text-gold-deep font-bold block">
+                            Durable email outbox
+                        </span>
+                        <h3 className="font-bengali text-base sm:text-lg font-bold text-emerald-deep">
+                            শিক্ষক ইমেইল নোটিফিকেশন
+                        </h3>
+                        <p className="font-bengali text-xs text-ink-soft mt-1">
+                            চালু থাকলে ইমেইল আগে সার্ভারের queue-তে সংরক্ষিত হবে; রেজিস্ট্রেশন বা তথ্য সেভ Gmail-এ পাঠানো শেষ হওয়া পর্যন্ত অপেক্ষা করবে না।
+                        </p>
+                    </div>
+
+                    <label className="flex items-start gap-3 rounded-xl border border-emerald-border bg-emerald-subtle/40 p-4 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={policy.notificationPolicy.emailEnabled}
+                            onChange={(e) => updateEmailNotification('emailEnabled', e.target.checked)}
+                            className="mt-1 h-4 w-4 accent-emerald"
+                        />
+                        <span>
+                            <span className="font-bengali text-sm font-bold text-emerald-deep">সব ইমেইল নোটিফিকেশন চালু</span>
+                            <span className="block font-bengali text-xs text-ink-soft mt-1">বন্ধ করলে নতুন নোটিফিকেশন queue হবে না; আগে queue-তে থাকা ইমেইল পাঠানো হতে পারে।</span>
+                        </span>
+                    </label>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {[
+                            {
+                                key: 'onRegisterEmail',
+                                title: 'রেজিস্ট্রেশন আবেদন',
+                                description: 'আবেদন জমা হলে pending confirmation পাঠাবে।'
+                            },
+                            {
+                                key: 'onEditEmail',
+                                title: 'প্রোফাইল হালনাগাদ',
+                                description: 'নির্বাচিত প্রোফাইল তথ্য পরিবর্তন হলে আগের ইমেইলে পাঠাবে।'
+                            },
+                            {
+                                key: 'onApprovalEmail',
+                                title: 'অ্যাকাউন্ট অনুমোদন',
+                                description: 'অ্যাকাউন্ট অনুমোদিত হলে লগইন তথ্যসহ নোটিশ পাঠাবে।'
+                            }
+                        ].map((item) => (
+                            <label key={item.key} className="flex items-start gap-3 rounded-xl border border-ink-faint p-4 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={policy.notificationPolicy.teacher[item.key]}
+                                    onChange={(e) => updateEmailNotification(item.key, e.target.checked)}
+                                    className="mt-1 h-4 w-4 accent-emerald"
+                                />
+                                <span>
+                                    <span className="font-bengali text-sm font-bold text-emerald-deep">{item.title}</span>
+                                    <span className="block font-bengali text-xs text-ink-soft mt-1">{item.description}</span>
+                                </span>
+                            </label>
+                        ))}
                     </div>
                 </div>
             )}

@@ -72,7 +72,8 @@ export const erpService = {
             payrollPolicy: {
                 useExactCalendarDays: Boolean(policyPayload.useExactCalendarDays),
                 daysInSalaryMonth: Number(policyPayload.salaryMonthDivisor)
-            }
+            },
+            notificationPolicy: policyPayload.notificationPolicy || undefined
         });
         return res.data?.data;
     },

@@ -1,6 +1,6 @@
 # Gmail API setup for Render
 
-The backend sends password-reset and payroll email through the Gmail API over HTTPS. It does not use SMTP, a Gmail password, or an App Password.
+The backend sends password-reset and payroll email through the Gmail API over HTTPS. It does not use SMTP, a Gmail password, or an App Password. Teacher registration, profile-update, and approval notices are saved to a MongoDB outbox and sent by a background worker; the save request does not wait for Gmail delivery.
 
 ## Google Cloud setup
 
@@ -12,6 +12,8 @@ The backend sends password-reset and payroll email through the Gmail API over HT
 6. If the OAuth consent app remains in Testing, Google can expire refresh tokens after seven days. For ongoing use, configure/publish the consent app appropriately and complete any Google verification requirements shown for your account.
 
 The `GMAIL_SENDER_EMAIL` must be the same Gmail account that granted the OAuth permission, or a sender alias already configured and authorized in that Gmail account.
+
+Outbox messages with temporary delivery or configuration errors remain queued and retry with a capped delay. Invalid requests that Gmail rejects as permanent failures are marked failed. Sent and terminal failed records are retained for 30 days before automatic cleanup.
 
 ## Render configuration
 
