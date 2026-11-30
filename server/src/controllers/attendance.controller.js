@@ -242,8 +242,8 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
         const punchMoment = moment.tz(
             `${isoDate} ${String(timeParts[0]).padStart(2, '0')}:${String(timeParts[1]).padStart(2, '0')}`,
             'YYYY-MM-DD HH:mm',
-            'Asia/Dhaka',
-            true
+            true,
+            'Asia/Dhaka'
         );
         if (!punchMoment.isValid()) continue;
         parsedEntries.push({ deviceId, punchMoment, line });
