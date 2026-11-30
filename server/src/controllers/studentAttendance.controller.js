@@ -468,7 +468,7 @@ const uploadStudentUsbAttendance = asyncHandler(async (req, res) => {
         const isoDate = `${dateParts[0]}-${String(dateParts[1]).padStart(2, '0')}-${String(dateParts[2]).padStart(2, '0')}`;
         const timeParts = time.split(':');
         const normalizedTime = `${String(timeParts[0]).padStart(2, '0')}:${String(timeParts[1]).padStart(2, '0')}`;
-        const punchMoment = moment.tz(`${isoDate} ${normalizedTime}`, 'YYYY-MM-DD HH:mm', 'Asia/Dhaka', true);
+        const punchMoment = moment.tz(`${isoDate} ${normalizedTime}`, 'YYYY-MM-DD HH:mm', true, 'Asia/Dhaka');
         if (!punchMoment.isValid()) {
             skipped++;
             continue;
