@@ -88,6 +88,7 @@ function App() {
         <Route path="/student" element={withSuspense(Info)} />
         <Route path="/result" element={withSuspense(Result)} />
         <Route path="/teacher" element={withSuspense(TeacherDirectoryView)} />
+        <Route path="/teacher/approvals" element={withSuspense(TeacherDirectoryView)} />
         <Route path="/teacher/assign-class" element={withSuspense(TeacherAssignClassView)} />
         <Route path="/teacher/:id/attendance" element={withSuspense(TeacherAttendanceDetailView)} />
         <Route path="/teacher/:id" element={withSuspense(TeacherProfileDetailView)} />

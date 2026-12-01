@@ -173,6 +173,12 @@ export const teacherPortalApi = {
         return res.data?.data?.teacher || res.data?.data || res.data;
     },
 
+    /** DELETE /teachers/:id (Admin / SuperAdmin; pending registrations only) */
+    async deletePendingTeacher(id) {
+        const res = await axiosClient.delete(`/teachers/${encodeURIComponent(id)}`);
+        return res.data;
+    },
+
     /** POST /teachers/recalculate-ranks (Admin) */
     async recalculateRanks() {
         const res = await axiosClient.post('/teachers/recalculate-ranks');

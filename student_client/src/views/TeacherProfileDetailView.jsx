@@ -59,6 +59,18 @@ const formatBDT = (amount) => {
   return `৳ ${new Intl.NumberFormat('bn-BD').format(Number(amount))}`;
 };
 
+const getTeacherDesignationBng = (teacher) => {
+  const designationLabels = {
+    'Assistant Teacher': 'সহকারী শিক্ষিকা',
+    'Ebtedayee Assistant Teacher': 'ইবতেদায়ী সহকারী শিক্ষিকা'
+  };
+
+  if (teacher?.gender === 'Female' && designationLabels[teacher.designation]) {
+    return designationLabels[teacher.designation];
+  }
+  return teacher?.designationBng || teacher?.designation || '';
+};
+
 const calculateDuration = (startStr, endStr = null) => {
   if (!startStr) return null;
   const start = new Date(startStr);
@@ -102,8 +114,15 @@ const TeacherProfileDetailView = () => {
           teacherPortalApi.getTeacherById(id)
         ]);
         if (!mounted) return;
-        if (meData) setCurrentUser(toUiUser(meData));
+        const uiUser = meData ? toUiUser(meData) : null;
+        if (uiUser) setCurrentUser(uiUser);
         setTeacher(teacherData);
+        if (
+          teacherData.registrationStatus === 'Pending'
+          && ['Admin', 'SuperAdmin'].includes(uiUser?.role)
+        ) {
+          setActiveTab('settings');
+        }
       } catch (err) {
         if (mounted) {
           setError(extractApiErrorMessage(err, 'শিক্ষকের প্রোফাইল লোড করা যায়নি'));
@@ -306,7 +325,7 @@ const TeacherProfileDetailView = () => {
                   )}
                 </div>
                 <p className="text-[10px] font-mono text-slate-400 truncate">
-                  ID: {teacher.teacherCode} · {teacher.designationBng || teacher.designation}
+                  ID: {teacher.teacherCode} · {getTeacherDesignationBng(teacher)}
                 </p>
               </div>
             </div>
@@ -420,7 +439,7 @@ const TeacherProfileDetailView = () => {
 
                   <div className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#D4A843]/15 border border-[#D4A843]/35 text-[#F7E09A] text-xs font-black">
                     <Briefcase size={13} />
-                    <span>{teacher.designationBng || teacher.designation}</span>
+                    <span>{getTeacherDesignationBng(teacher)}</span>
                   </div>
 
                   {teacher.subject && (
@@ -566,7 +585,7 @@ const TeacherProfileDetailView = () => {
                       icon={Award}
                       label="মাদ্রাসা র‍্যাংক"
                       value={rank ? `#${rank}` : 'N/A'}
-                      sub={teacher.designationBng || teacher.designation}
+                      sub={getTeacherDesignationBng(teacher)}
                       accent="#D4A843"
                     />
                     <KpiMiniCard
@@ -622,7 +641,7 @@ const TeacherProfileDetailView = () => {
                       accent="#060D1F"
                       rows={[
                         { label: 'টিচার আইডি', value: teacher.teacherCode, mono: true, copyKey: 'tcode' },
-                        { label: 'পদবি (বাংলা)', value: teacher.designationBng || 'N/A' },
+                        { label: 'পদবি (বাংলা)', value: getTeacherDesignationBng(teacher) || 'N/A' },
                         { label: 'Designation (En)', value: teacher.designation || 'N/A' },
                         { label: 'স্টাফ ক্যাটাগরি', value: teacher.staffCategory === 'Non-Teaching' ? 'Non-Teaching (কর্মচারী)' : 'Teaching (শিক্ষক)' },
                         { label: 'পাঠদানের বিষয়', value: teacher.subject || 'N/A' },
@@ -939,6 +958,7 @@ const TeacherProfileDetailView = () => {
                   teacher={teacher}
                   currentUser={currentUser}
                   onUpdated={setTeacher}
+                  onDeleted={() => navigate('/teacher/approvals')}
                 />
               )}
             </main>
@@ -967,7 +987,7 @@ const TeacherProfileDetailView = () => {
             />
             <div className="text-center mt-3 text-white">
               <p className="text-sm font-black">{teacher.fullNameBng}</p>
-              <p className="text-xs text-slate-400">{teacher.designationBng || teacher.designation}</p>
+              <p className="text-xs text-slate-400">{getTeacherDesignationBng(teacher)}</p>
             </div>
           </div>
         </div>

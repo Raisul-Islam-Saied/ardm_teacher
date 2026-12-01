@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
+  Clock,
   Contact,
   Copy,
   FileSpreadsheet,
@@ -134,6 +135,16 @@ const Index = () => {
       iconBg: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30',
       path: '/teacher'
     },
+    ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
+      ? [{
+          id: 'teacher-approvals',
+          label: 'শিক্ষক অনুমোদন',
+          subLabel: 'নতুন নিবন্ধন যাচাই ও অনুমোদন',
+          icon: Clock,
+          iconBg: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+          path: '/teacher/approvals'
+        }]
+      : []),
     {
       id: 'teacher-attendance',
       label: 'শিক্ষক হাজিরা',
@@ -346,6 +357,19 @@ const Index = () => {
                           <p className="text-[10px] text-slate-400">প্রোফাইল ও তথ্যভাণ্ডার</p>
                         </div>
                       </button>
+                      {['Admin', 'SuperAdmin'].includes(currentUser?.role) && (
+                        <button
+                          type="button"
+                          onClick={() => { setOpenDesktopMenu(null); navigate('/teacher/approvals'); }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                        >
+                          <Clock size={15} className="text-amber-300 shrink-0" />
+                          <div>
+                            <p className="text-xs font-black text-amber-200">শিক্ষক অনুমোদন</p>
+                            <p className="text-[10px] text-slate-400">অপেক্ষমাণ নিবন্ধন যাচাই</p>
+                          </div>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => { setOpenDesktopMenu(null); navigate('/teacher/attendance'); }}

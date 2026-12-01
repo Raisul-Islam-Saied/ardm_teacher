@@ -38,7 +38,7 @@ import {
   X
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CONFIG, DEFAULT_IMAGE } from '../config/systemConfig';
 import { toUiUser } from '../models/studentModel';
 import { extractApiErrorMessage } from '../services/axiosClient';
@@ -202,7 +202,7 @@ const downloadBiometricDeviceCSV = (teacherList) => {
       t.biometricDeviceId ?? "",
       firstName,
       lastName,
-      t.staffCategory || "Teaching",
+      "Teacher",
       t.designation || t.designationBng || "",
       t.gender || "",
       "",
@@ -238,8 +238,15 @@ const downloadBiometricDeviceCSV = (teacherList) => {
 };
 const TeacherDirectoryView = ({ onSelectTeacher }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [currentUser, setCurrentUser] = useState(null);
   const isAdmin = ['Admin', 'SuperAdmin'].includes(currentUser?.role);
+  const requestedStatus = new URLSearchParams(location.search).get('status');
+  const initialStatus = location.pathname === '/teacher/approvals'
+    ? 'Pending'
+    : ['Active', 'Inactive'].includes(requestedStatus)
+      ? requestedStatus
+      : 'Active';
 
   useEffect(() => {
     let active = true;
@@ -261,7 +268,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
   const [toast, setToast] = useState(null);
 
   // Status Tabs, Filters & Sorting State
-  const [statusTab, setStatusTab] = useState('Active');
+  const [statusTab, setStatusTab] = useState(initialStatus);
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
   const [designationFilter, setDesignationFilter] = useState('All');
@@ -326,6 +333,17 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
     } finally {
       setRecalculating(false);
     }
+  };
+
+  const handleStatusTabChange = (nextStatus) => {
+    setStatusTab(nextStatus);
+    navigate(
+      nextStatus === 'Pending'
+        ? '/teacher/approvals'
+        : nextStatus === 'Inactive'
+          ? '/teacher?status=Inactive'
+          : '/teacher'
+    );
   };
 
   const handleCopyValue = async (e, value, key) => {
@@ -846,7 +864,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-[#F7E09A] bg-[#D4A843]/15 border border-[#D4A843]/30 px-3 py-1 rounded-full">
-                  <Award size={12} /> Faculty Directory &amp; Attendance
+                  <Award size={12} /> {statusTab === 'Pending' ? 'Teacher Approval Queue' : 'Faculty Directory & Attendance'}
                 </span>
                 <button
                   type="button"
@@ -985,7 +1003,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
             <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
               <button
                 type="button"
-                onClick={() => setStatusTab('Active')}
+                onClick={() => handleStatusTabChange('Active')}
                 className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 ${
                   statusTab === 'Active'
                     ? 'bg-[#060D1F] text-[#F7E09A] shadow-sm'
@@ -998,7 +1016,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
 
               <button
                 type="button"
-                onClick={() => setStatusTab('Pending')}
+                onClick={() => handleStatusTabChange('Pending')}
                 className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 ${
                   statusTab === 'Pending'
                     ? 'bg-[#060D1F] text-[#F7E09A] shadow-sm'
@@ -1014,7 +1032,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
 
               <button
                 type="button"
-                onClick={() => setStatusTab('Inactive')}
+                onClick={() => handleStatusTabChange('Inactive')}
                 className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 ${
                   statusTab === 'Inactive'
                     ? 'bg-[#060D1F] text-[#F7E09A] shadow-sm'

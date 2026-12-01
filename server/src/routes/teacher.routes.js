@@ -5,6 +5,7 @@ const {
     publicSelfRegisterTeacher,
     getPublicRegistryCardByUid,
     approvePendingTeacher,
+    deletePendingTeacher,
     getAllTeachers,
     triggerRankRecalculation,
     getTeacherById,
@@ -65,6 +66,10 @@ router
         updateTeacherValidator,
         validateRequest,
         updateTeacher
+    )
+    .delete(
+        restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+        deletePendingTeacher
     );
 
 router.patch(
