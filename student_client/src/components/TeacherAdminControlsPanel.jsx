@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Save, ShieldCheck, UserCog } from 'lucide-react';
+import { CheckCircle2, Loader2, Save, ShieldCheck, Trash2, UserCog } from 'lucide-react';
 import { extractApiErrorMessage } from '../services/axiosClient';
 import { teacherPortalApi } from '../services/studentApiService';
 
@@ -48,9 +48,10 @@ function getInitialFields(teacher) {
     };
 }
 
-export default function TeacherAdminControlsPanel({ teacher, onUpdated, currentUser }) {
+export default function TeacherAdminControlsPanel({ teacher, onUpdated, onDeleted, currentUser }) {
     const [fields, setFields] = useState(() => getInitialFields(teacher));
     const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
 
@@ -96,7 +97,7 @@ export default function TeacherAdminControlsPanel({ teacher, onUpdated, currentU
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        if (isSaving) return;
+        if (isSaving || isDeleting) return;
 
         const basicSalary = Number(toEnglishDigits(fields.basicSalary));
         const biometricDeviceId = Number(toEnglishDigits(fields.biometricDeviceId));
@@ -148,6 +149,27 @@ export default function TeacherAdminControlsPanel({ teacher, onUpdated, currentU
             setError(extractApiErrorMessage(requestError, 'শিক্ষকের সেটিংস সংরক্ষণ করা যায়নি।'));
         } finally {
             setIsSaving(false);
+        }
+    };
+
+    const handleDeletePendingTeacher = async () => {
+        if (!isPending || isSaving || isDeleting) return;
+        const teacherName = teacher.fullNameBng || teacher.fullNameEng || 'এই শিক্ষক';
+        const confirmed = window.confirm(
+            `সতর্কতা! "${teacherName}"-এর অপেক্ষমাণ নিবন্ধনটি ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলতে চান?\nএটি আর পুনরুদ্ধার করা যাবে না।`
+        );
+        if (!confirmed) return;
+
+        setIsDeleting(true);
+        setError('');
+        setMessage('');
+        try {
+            await teacherPortalApi.deletePendingTeacher(teacher._id);
+            onDeleted?.();
+        } catch (requestError) {
+            setError(extractApiErrorMessage(requestError, 'অপেক্ষমাণ নিবন্ধন মুছে ফেলা যায়নি।'));
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -358,13 +380,32 @@ export default function TeacherAdminControlsPanel({ teacher, onUpdated, currentU
                         </p>
                         <button
                             type="submit"
-                            disabled={isSaving}
+                            disabled={isSaving || isDeleting}
                             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D4A843] to-amber-500 px-5 py-2.5 text-sm font-black text-[#060D1F] shadow-md transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {isSaving ? <Loader2 size={16} className="animate-spin" /> : isApproving ? <CheckCircle2 size={16} /> : <Save size={16} />}
                             {isSaving ? 'সংরক্ষণ হচ্ছে...' : isApproving ? 'অনুমোদন ও সেটিংস সংরক্ষণ' : 'সেটিংস সংরক্ষণ'}
                         </button>
                     </div>
+                    {isPending && (
+                        <div className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p className="font-bengali text-sm font-black text-red-800">অপেক্ষমাণ নিবন্ধন স্থায়ীভাবে মুছুন</p>
+                                <p className="mt-1 font-bengali text-xs leading-5 text-red-700">
+                                    এই কাজটি শুধু এই অপেক্ষমাণ শিক্ষক নিবন্ধনের ডাটাবেজ রেকর্ড মুছে দেবে এবং ফিরিয়ে আনা যাবে না।
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleDeletePendingTeacher}
+                                disabled={isSaving || isDeleting}
+                                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-red-300 bg-white px-4 py-2.5 text-sm font-black text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                                {isDeleting ? 'মুছে ফেলা হচ্ছে...' : 'স্থায়ীভাবে মুছুন'}
+                            </button>
+                        </div>
+                    )}
                 </div>
             </section>
         </form>

@@ -1,4 +1,5 @@
 const moment = require('moment-timezone');
+const mongoose = require('mongoose');
 const Teacher = require('../models/Teacher');
 const Attendance = require('../models/Attendance');
 const Salary = require('../models/Salary');
@@ -418,6 +419,43 @@ const approvePendingTeacher = asyncHandler(async (req, res) => {
     });
 
     res.status(200).json(new ApiResponse(200, 'শিক্ষকের নিবন্ধন অনুমোদিত হয়েছে এবং র‍্যাংক নির্ধারিত হয়েছে!', updated));
+});
+
+const deletePendingTeacher = asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+        throw new ApiError(400, 'শিক্ষকের আইডি সঠিক নয়।');
+    }
+
+    const teacher = await Teacher.findById(id);
+    if (!teacher) {
+        throw new ApiError(404, 'শিক্ষক খুঁজে পাওয়া যায়নি!');
+    }
+    if (teacher.registrationStatus !== 'Pending' || teacher.isActive !== false) {
+        throw new ApiError(409, 'শুধুমাত্র নিষ্ক্রিয় ও অনুমোদনের অপেক্ষায় থাকা নিবন্ধন স্থায়ীভাবে মুছে ফেলা যাবে।');
+    }
+    if (teacher.role === ROLES.SUPER_ADMIN && req.user.role !== ROLES.SUPER_ADMIN) {
+        throw new ApiError(403, 'সুপার অ্যাডমিন অ্যাকাউন্ট মুছে ফেলার অনুমতি শুধু সুপার অ্যাডমিনের রয়েছে।');
+    }
+
+    const deletedTeacher = await Teacher.findOneAndDelete({
+        _id: teacher._id,
+        registrationStatus: 'Pending',
+        isActive: false
+    });
+    if (!deletedTeacher) {
+        throw new ApiError(409, 'শিক্ষকের নিবন্ধনের অবস্থা পরিবর্তিত হয়েছে; তালিকা রিফ্রেশ করে আবার চেষ্টা করুন।');
+    }
+
+    await AuditLog.recordLog({
+        req,
+        action: 'DELETE_PENDING_TEACHER_REGISTRATION',
+        module: 'Teacher',
+        targetId: deletedTeacher._id,
+        description: `অপেক্ষমাণ শিক্ষক নিবন্ধন স্থায়ীভাবে মুছে ফেলা হয়েছে (ID: ${deletedTeacher.teacherCode || deletedTeacher._id})`
+    });
+
+    res.status(200).json(new ApiResponse(200, 'অপেক্ষমাণ শিক্ষক নিবন্ধন ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে।'));
 });
 
 // ৫. সকল শিক্ষক/স্টাফের তালিকা (র‍্যাংক অনুযায়ী সাজানো)
@@ -925,6 +963,7 @@ module.exports = {
     publicSelfRegisterTeacher,
     getPublicRegistryCardByUid,
     approvePendingTeacher,
+    deletePendingTeacher,
     getAllTeachers,
     triggerRankRecalculation,
     getTeacherById,
