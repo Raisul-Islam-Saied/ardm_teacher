@@ -11,6 +11,7 @@ const {
     normalizeDegreeLevel,
     VALID_CLASS_BN
 } = require('../constants/system.constants');
+const { calculateTeacherRankingMetrics } = require('../utils/teacherRanking');
 
 const emptyToUndefined = (value) => (
     value == null || (typeof value === 'string' && value.trim() === '')
@@ -445,50 +446,12 @@ teacherSchema.pre('validate', function (next) {
 
     const desigInfo = DESIGNATION_DETAILS.find((d) => d.titleEng === this.designation)
         || DESIGNATION_DETAILS[DESIGNATION_DETAILS.length - 1];
-
     this.designationBng = desigInfo.titleBng;
     this.staffCategory = desigInfo.staffCategory;
-
-    let maxWeight = 0;
-    let bestGpaNormalized = 0;
-    let totalNormalizedGpa = 0;
-    let rankedQualificationCount = 0;
-
-    if (Array.isArray(this.academicQualifications) && this.academicQualifications.length > 0) {
-        for (const q of this.academicQualifications) {
-            if (!['GPA', 'CGPA'].includes(q.resultType || 'GPA') || !Number.isFinite(q.gpaOrCgpa)) {
-                continue;
-            }
-
-            const weight = DEGREE_LEVEL_WEIGHTS[q.degreeLevel] || 0;
-            const normalizedGpa = q.scale === 4
-                ? Number(((q.gpaOrCgpa / 4) * 5).toFixed(3))
-                : Number(q.gpaOrCgpa.toFixed(3));
-
-            totalNormalizedGpa += normalizedGpa;
-            rankedQualificationCount += 1;
-
-            if (weight > maxWeight || (weight === maxWeight && normalizedGpa > bestGpaNormalized)) {
-                maxWeight = weight;
-                bestGpaNormalized = normalizedGpa;
-            }
-        }
-    }
-
-    const avgGpa = rankedQualificationCount > 0
-        ? Number((totalNormalizedGpa / rankedQualificationCount).toFixed(3))
-        : 0;
-
-    if (!this.rankingMetrics) {
-        this.rankingMetrics = {};
-    }
-    this.rankingMetrics.designationPriority = desigInfo.rankPriority;
-    this.rankingMetrics.highestDegreeWeight = maxWeight;
-    this.rankingMetrics.highestDegreeNormalizedGpa = bestGpaNormalized;
-    this.rankingMetrics.averageNormalizedGpa = avgGpa;
-    this.rankingMetrics.compositeRankScore = Number(
-        ((16 - desigInfo.rankPriority) * 1000 + (maxWeight * 50) + (bestGpaNormalized * 10) + avgGpa).toFixed(3)
-    );
+    this.rankingMetrics = {
+        ...this.rankingMetrics?.toObject?.(),
+        ...calculateTeacherRankingMetrics(this)
+    };
 
     next();
 });

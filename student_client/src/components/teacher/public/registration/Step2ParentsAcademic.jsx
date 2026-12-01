@@ -729,19 +729,23 @@ export default function Step2ParentsAcademic({
                         <div>
                             <p className="font-bengali text-xs font-semibold text-ink">স্বয়ংক্রিয় মেধাক্রম</p>
                             <p className="font-bengali text-[11px] text-ink-soft">
-                                যোগ্যতা ও GPA/CGPA-এর ভিত্তিতে হিসাব করা হবে
+                                পদবি, সর্বোচ্চ ডিগ্রি, GPA/CGPA ও যোগদানের তারিখ অনুযায়ী হিসাব হবে
                             </p>
                         </div>
                     </div>
                     <div className="text-right font-bengali text-xs text-ink-soft">
-                        {liveRank.highestNormalizedGpa > 0 ? (
+                        {liveRank.highestDegreeLabel !== 'N/A' ? (
                             <>
                                 <span>{liveRank.highestDegreeLabel}</span>
-                                <span className="mx-1.5 text-ink-muted">·</span>
-                                <span>সমমান GPA {liveRank.highestNormalizedGpa.toFixed(2)} / ৫.০০</span>
+                                {liveRank.highestNormalizedGpa > 0 && (
+                                    <>
+                                        <span className="mx-1.5 text-ink-muted">·</span>
+                                        <span>সমমান GPA {liveRank.highestNormalizedGpa.toFixed(2)} / ৫.০০</span>
+                                    </>
+                                )}
                             </>
                         ) : (
-                            <span>GPA/CGPA দিলে এখানে দেখাবে</span>
+                            <span>ডিগ্রি যোগ করলে এখানে দেখাবে</span>
                         )}
                     </div>
                 </div>

@@ -195,29 +195,34 @@ export function calculateLiveRankMetrics(designation, academicQualifications = [
 
     if (Array.isArray(academicQualifications)) {
         academicQualifications.forEach((item) => {
-            if (!['GPA', 'CGPA'].includes(item.resultType || 'GPA')) return;
-
             const degInfo = DEGREE_LEVELS.find((d) => d.key === item.degreeLevel);
             const weight = degInfo ? degInfo.weight : 0;
+            const hasGpa = ['GPA', 'CGPA'].includes(item.resultType || 'GPA');
             const rawGpa = Number(toEnglishDigits(item.gpaOrCgpa));
             const scale = Number(item.scale) === 4 ? 4 : 5;
-
-            if (!isNaN(rawGpa) && rawGpa >= 1 && rawGpa <= scale) {
-                const normalizedGpa = scale === 4
+            const hasValidGpa = hasGpa && !isNaN(rawGpa) && rawGpa >= 1 && rawGpa <= scale;
+            const normalizedGpa = hasValidGpa
+                ? scale === 4
                     ? Number(((rawGpa / 4) * 5).toFixed(3))
-                    : Number(rawGpa.toFixed(3));
+                    : Number(rawGpa.toFixed(3))
+                : null;
 
+            if (normalizedGpa !== null) {
                 sumNormalizedGpa += normalizedGpa;
                 validCount += 1;
+            }
 
-                if (
-                    weight > highestDegreeWeight ||
-                    (weight === highestDegreeWeight && normalizedGpa > highestNormalizedGpa)
-                ) {
-                    highestDegreeWeight = weight;
-                    highestDegreeLabel = degInfo ? degInfo.labelBng : item.degreeLevel;
-                    highestNormalizedGpa = normalizedGpa;
-                }
+            if (weight > highestDegreeWeight) {
+                highestDegreeWeight = weight;
+                highestDegreeLabel = degInfo ? degInfo.labelBng : item.degreeLevel;
+                highestNormalizedGpa = normalizedGpa || 0;
+            } else if (
+                weight === highestDegreeWeight
+                && normalizedGpa !== null
+                && normalizedGpa > highestNormalizedGpa
+            ) {
+                highestDegreeLabel = degInfo ? degInfo.labelBng : item.degreeLevel;
+                highestNormalizedGpa = normalizedGpa;
             }
         });
     }
