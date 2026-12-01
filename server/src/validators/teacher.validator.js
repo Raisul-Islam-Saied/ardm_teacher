@@ -135,6 +135,12 @@ const validateAcademicQualificationsCrossFields = (qualifications, { req }) => {
     if (!Array.isArray(qualifications)) return true;
 
     const birthYear = req.body.dateOfBirth ? new Date(req.body.dateOfBirth).getFullYear() : null;
+    const normalizedLevels = qualifications.map((qualification) => (
+        normalizeDegreeLevel(qualification?.degreeLevel)
+    ));
+    if (new Set(normalizedLevels).size !== normalizedLevels.length) {
+        throw new Error('একই শিক্ষাগত স্তরে একটির বেশি সনদ যোগ করা যাবে না');
+    }
 
     for (const qualification of qualifications) {
         if (!qualification || typeof qualification !== 'object') {
@@ -142,6 +148,21 @@ const validateAcademicQualificationsCrossFields = (qualifications, { req }) => {
         }
 
         const resultType = qualification.resultType || 'GPA';
+        const degreeLevel = normalizeDegreeLevel(qualification.degreeLevel);
+        const schoolLevel = ['SSC / Equivalent Level', 'HSC / Equivalent Level'].includes(degreeLevel);
+        const higherStudyLevel = ['Graduation / Equivalent Level', 'Masters / Equivalent Level'].includes(degreeLevel);
+        if (
+            schoolLevel
+            && (resultType !== 'GPA' || Number(qualification.scale) !== 5)
+        ) {
+            throw new Error('SSC ও HSC-এর জন্য শুধু GPA(out of 5) গ্রহণযোগ্য');
+        }
+        if (
+            higherStudyLevel
+            && (resultType !== 'CGPA' || Number(qualification.scale) !== 4)
+        ) {
+            throw new Error('অনার্স ও মাস্টার্সের জন্য শুধু CGPA(out of 4) গ্রহণযোগ্য');
+        }
         const hasNumericResult = resultType === 'GPA' || resultType === 'CGPA';
         const hasGpaValue =
             qualification.gpaOrCgpa !== undefined
