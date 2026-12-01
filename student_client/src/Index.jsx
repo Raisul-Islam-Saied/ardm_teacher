@@ -138,6 +138,7 @@ const Index = () => {
     },
     ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
       ? [{
+<<<<<<< HEAD
           id: 'payroll',
           label: 'মাসিক বেতন শিট',
           subLabel: 'মাসিক বেতন, বোনাস ও প্রিন্ট',
@@ -148,6 +149,8 @@ const Index = () => {
       : []),
     ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
       ? [{
+=======
+>>>>>>> 289cb13 (hhh)
           id: 'teacher-approvals',
           label: 'শিক্ষক অনুমোদন',
           subLabel: 'নতুন নিবন্ধন যাচাই ও অনুমোদন',
