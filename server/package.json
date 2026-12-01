@@ -10,6 +10,7 @@
     "test:attendance": "node test_attendance_reconciliation.js",
     "test:attendance:datetime": "node test_attendance_datetime.js",
     "test:attendance:api": "node test_attendance_api_integration.js",
+    "test:teacher-ranking": "node test_teacher_ranking.js",
     "test:auth-session": "node test_auth_session.js",
     "test:auth-login": "node test_auth_login.js",
     "test:password-reset": "node test_password_reset.js",
