@@ -116,6 +116,8 @@ function getGroupDropdownOptions(group) {
     }
 
     const data = academicQualificationOptions[group.optionKey];
+    const schoolLevel = ['secondary', 'higher-secondary'].includes(group.id);
+    const higherStudyLevel = ['graduation', 'post-graduation'].includes(group.id);
     return {
         examinations: data.examinations,
         institutions: group.id === 'secondary' || group.id === 'higher-secondary'
@@ -124,7 +126,14 @@ function getGroupDropdownOptions(group) {
         subjects: group.id === 'secondary' || group.id === 'higher-secondary'
             ? data.subjects
             : academicQualificationOptions.higherStudySubjects,
-        results: data.results,
+        results: data.results.map((option) => {
+            const isAllowed = schoolLevel
+                ? option.resultType === 'GPA' && Number(option.scale) === 5
+                : higherStudyLevel
+                    ? option.resultType === 'CGPA' && Number(option.scale) === 4
+                    : true;
+            return { ...option, disabled: !isAllowed };
+        }),
         courseDurations: data.courseDurations || []
     };
 }
@@ -156,11 +165,35 @@ export function validateStep2ParentsAcademicData(formData) {
         errors.academicGeneral = 'র‍্যাংকিং নির্ধারণের জন্য কমপক্ষে ১টি শিক্ষাগত যোগ্যতা যোগ করা আবশ্যক।';
     } else {
         const birthYear = formData.dateOfBirth ? Number(formData.dateOfBirth.slice(0, 4)) : null;
+        const levelCounts = new Map();
+        quals.forEach((row) => {
+            if (!row || typeof row !== 'object') return;
+            const level = normalizeDegreeLevel(row.degreeLevel);
+            levelCounts.set(level, (levelCounts.get(level) || 0) + 1);
+        });
 
         quals.forEach((row, index) => {
             if (!row || typeof row !== 'object') return;
             const check = validateAcademicEntry(row);
             const rowErr = { ...check.errors };
+            const level = normalizeDegreeLevel(row.degreeLevel);
+            const schoolLevel = ['SSC / Equivalent Level', 'HSC / Equivalent Level'].includes(level);
+            const higherStudyLevel = ['Graduation / Equivalent Level', 'Masters / Equivalent Level'].includes(level);
+            if (
+                (schoolLevel || higherStudyLevel)
+                && ['GPA', 'CGPA'].includes(row.resultType)
+                && (
+                    (schoolLevel && (row.resultType !== 'GPA' || Number(row.scale) !== 5))
+                    || (higherStudyLevel && (row.resultType !== 'CGPA' || Number(row.scale) !== 4))
+                )
+            ) {
+                rowErr.resultType = schoolLevel
+                    ? 'SSC ও HSC-এর জন্য শুধু GPA(out of 5) নির্বাচনযোগ্য।'
+                    : 'অনার্স ও মাস্টার্সের জন্য শুধু CGPA(out of 4) নির্বাচনযোগ্য।';
+            }
+            if (levelCounts.get(level) > 1) {
+                rowErr.degreeLevel = 'একই শিক্ষাগত স্তরে একটির বেশি সনদ যোগ করা যাবে না।';
+            }
 
             // জন্মসালের সাথে পাসের সনের সামঞ্জস্যতা চেক (জন্মের কমপক্ষে ১০ বছর পর পাসের সন হতে হবে)
             const passYear = Number(toEnglishDigits(row.passingYear));
@@ -228,7 +261,11 @@ export default function Step2ParentsAcademic({
     };
 
     const handleAddQualification = (degreeLevel) => {
-        if (qualifications.length >= 6) return;
+        const normalizedLevel = normalizeDegreeLevel(degreeLevel);
+        if (
+            qualifications.length >= 6
+            || qualifications.some((item) => normalizeDegreeLevel(item.degreeLevel) === normalizedLevel)
+        ) return;
         const newId = `acad_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const nextList = [
             ...qualifications,
@@ -306,7 +343,7 @@ export default function Step2ParentsAcademic({
 
         const result = getGroupDropdownOptions(group).results
             .find((option) => option.value === resultValue);
-        if (!result) return;
+        if (!result || result.disabled) return;
 
         const numericResult = result.resultType === 'GPA' || result.resultType === 'CGPA';
         const nextList = qualifications.map((item) => (
@@ -486,7 +523,13 @@ export default function Step2ParentsAcademic({
                                         size="xs"
                                         leftIcon={Plus}
                                         onClick={() => handleAddQualification(group.defaultLevel)}
-                                        disabled={qualifications.length >= 6}
+                                        disabled={
+                                            qualifications.length >= 6
+                                            || qualifications.some((item) => (
+                                                normalizeDegreeLevel(item.degreeLevel)
+                                                === normalizeDegreeLevel(group.defaultLevel)
+                                            ))
+                                        }
                                     >
                                         <span className="font-bengali">
                                             {group.id === 'post-graduation' ? 'প্রযোজ্য হলে যোগ করুন' : 'এই স্তরের তথ্য যোগ করুন'}
