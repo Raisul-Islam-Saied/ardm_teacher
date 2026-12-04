@@ -31,6 +31,27 @@ const cleanupOptionalUniqueTeacherFields = async () => {
     }
 };
 
+const cleanupOptionalUniqueStudentFields = async () => {
+    let cleanedCount = 0;
+
+    for (const field of ['uid', 'boardRegNo', 'biometricDeviceId']) {
+        const result = await Student.collection.updateMany(
+            {
+                $or: [
+                    { [field]: { $type: 10 } },
+                    { [field]: { $type: 'string', $regex: /^\s*$/ } }
+                ]
+            },
+            { $unset: { [field]: 1 } }
+        );
+        cleanedCount += result.modifiedCount;
+    }
+
+    if (cleanedCount > 0) {
+        console.log(`✅ স্টুডেন্টের ঐচ্ছিক ইউনিক ফিল্ডের ${cleanedCount}টি ফাঁকা মান পরিষ্কার করা হয়েছে।`);
+    }
+};
+
 const connectDB = async (mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/ardm_enterprise_db') => {
     try {
         mongoose.set('strictQuery', true);
@@ -42,18 +63,7 @@ const connectDB = async (mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.
 
         console.log(`✅ MongoDB Connected: ${conn.connection.host} (DB: ${conn.connection.name})`);
         await cleanupOptionalUniqueTeacherFields();
-        for (const field of ['uid', 'boardRegNo', 'biometricDeviceId']) {
-            await Student.collection.updateMany({ [field]: { $type: 10 } }, { $unset: { [field]: 1 } });
-            await Student.collection.updateMany({ [field]: { $type: 'string', $regex: /^\s*$/ } }, { $unset: { [field]: 1 } });
-        }
-        for (const field of ['uid', 'boardRegNo', 'biometricDeviceId']) {
-            await Student.collection.updateMany({ [field]: { $type: 10 } }, { $unset: { [field]: 1 } });
-            await Student.collection.updateMany({ [field]: { $type: 'string', $regex: /^\s*$/ } }, { $unset: { [field]: 1 } });
-        }
-        for (const field of ['uid', 'boardRegNo', 'biometricDeviceId']) {
-            await Student.collection.updateMany({ [field]: { $type: 10 } }, { $unset: { [field]: 1 } });
-            await Student.collection.updateMany({ [field]: { $type: 'string', $regex: /^\s*$/ } }, { $unset: { [field]: 1 } });
-        }
+        await cleanupOptionalUniqueStudentFields();
 
         mongoose.connection.on('error', (err) => {
             console.error(`❌ MongoDB Runtime Error: ${err}`);

@@ -16,6 +16,7 @@ export default defineConfig({
       '@api': path.resolve(teacherEditorSrc, 'api'),
       '@components': path.resolve(teacherEditorSrc, 'components'),
       '@constants': path.resolve(teacherEditorSrc, 'constants'),
+      '@context': path.resolve(teacherEditorSrc, 'context'),
       '@data': path.resolve(teacherEditorSrc, 'data'),
       '@pages': teacherEditorSrc,
       '@utils': path.resolve(teacherEditorSrc, 'utils')

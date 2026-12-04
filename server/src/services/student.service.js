@@ -5,10 +5,6 @@ const Teacher = require('../models/Teacher');
 const ApiError = require('../utils/ApiError');
 const { STUDENT_CLASSES } = require('../constants/system.constants');
 
-const LEGACY_SHEET_API_URL =
-    process.env.LEGACY_STUDENT_SHEET_API_URL ||
-    'https://script.google.com/macros/s/AKfycbzlG01v-naEr4WZR__n4ZX9fPkQR9pE01A0n8W9fOMUfw5x3RIDNPD_ZyaDwsVz9fphFw/exec';
-
 const generateTenDigitStudentId = async (session, dateOfBirth, classBn, roll) => {
     const year4D = String(session || moment.tz('Asia/Dhaka').year()).slice(0, 4);
     const dobYear2D = dateOfBirth
@@ -90,9 +86,14 @@ const fetchLegacyStudentFromSheet = async (studentCode) => {
         };
     }
 
+    const legacySheetApiUrl = String(process.env.LEGACY_STUDENT_SHEET_API_URL || '').trim();
+    if (!legacySheetApiUrl) {
+        throw new ApiError(503, 'লিগ্যাসি স্টুডেন্ট শিট সার্ভিস কনফিগার করা হয়নি।');
+    }
+
     let payload;
     try {
-        const res = await fetch(`${LEGACY_SHEET_API_URL}?action=read&id=${encodeURIComponent(cleanId)}&t=${Date.now()}`);
+        const res = await fetch(`${legacySheetApiUrl}?action=read&id=${encodeURIComponent(cleanId)}&t=${Date.now()}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         payload = await res.json();
     } catch (err) {

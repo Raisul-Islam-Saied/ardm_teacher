@@ -388,6 +388,11 @@ const teacherSchema = new mongoose.Schema({
         type: Date,
         default: null,
         select: false
+    },
+    lastLogin: {
+        type: Date,
+        default: null,
+        select: false
     }
 }, {
     timestamps: true,
@@ -401,6 +406,7 @@ const teacherSchema = new mongoose.Schema({
             delete ret.passwordResetExpires;
             delete ret.failedLoginAttempts;
             delete ret.lockUntil;
+            delete ret.lastLogin;
             return ret;
         }
     },
@@ -413,6 +419,7 @@ const teacherSchema = new mongoose.Schema({
             delete ret.passwordResetExpires;
             delete ret.failedLoginAttempts;
             delete ret.lockUntil;
+            delete ret.lastLogin;
             return ret;
         }
     }

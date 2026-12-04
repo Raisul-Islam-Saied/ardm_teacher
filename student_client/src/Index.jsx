@@ -28,6 +28,7 @@ import {
   User,
   UserPlus,
   Users,
+  Wallet,
   X
 } from 'lucide-react';
 import { lazy, useState } from 'react';
@@ -135,6 +136,16 @@ const Index = () => {
       iconBg: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30',
       path: '/teacher'
     },
+    ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
+      ? [{
+          id: 'payroll',
+          label: 'মাসিক বেতন শিট',
+          subLabel: 'মাসিক বেতন, বোনাস ও প্রিন্ট',
+          icon: Wallet,
+          iconBg: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
+          path: '/admin/payroll'
+        }]
+      : []),
     ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
       ? [{
           id: 'teacher-approvals',
@@ -393,7 +404,7 @@ const Index = () => {
                   <Award size={14} /> ফলাফল
                 </button>
 
-                {currentUser?.role === 'Admin' && (
+                {['Admin', 'SuperAdmin'].includes(currentUser?.role) && (
                   <div className="relative">
                     <button
                       type="button"
@@ -410,6 +421,17 @@ const Index = () => {
 
                     {openDesktopMenu === 'admin' && (
                       <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#060D1F] text-white border border-[#D4A843]/35 shadow-2xl p-1.5 z-50 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setOpenDesktopMenu(null); navigate('/admin/payroll'); }}
+                          className="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 text-left flex items-center gap-2.5 transition"
+                        >
+                          <Wallet size={15} className="text-emerald-300 shrink-0" />
+                          <div>
+                            <p className="text-xs font-black text-emerald-200">মাসিক বেতন শিট</p>
+                            <p className="text-[10px] text-slate-400">বেতন, বোনাস, সমন্বয় ও প্রিন্ট</p>
+                          </div>
+                        </button>
                         <button
                           type="button"
                           onClick={() => { setOpenDesktopMenu(null); navigate('/promote'); }}

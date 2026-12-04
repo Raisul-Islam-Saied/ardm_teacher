@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const {
     getRegistrationMetadata,
     registerTeacher,
@@ -26,9 +27,21 @@ const { ROLES } = require('../constants/system.constants');
 
 const router = express.Router();
 
+const publicSelfRegisterLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        statusCode: 429,
+        message: 'এই আইপি থেকে অতিরিক্ত স্ব-নিবন্ধন অনুরোধ পাঠানো হয়েছে। পরে আবার চেষ্টা করুন।'
+    }
+});
+
 // পাবলিক রাউট (শিক্ষক নিজে ফর্ম পূরণ ও ডিজিটাল রেজিস্ট্রি কার্ড দেখার জন্য)
 router.get('/public/metadata', getRegistrationMetadata);
-router.post('/public/self-register', publicSelfRegisterValidator, validateRequest, publicSelfRegisterTeacher);
+router.post('/public/self-register', publicSelfRegisterLimiter, publicSelfRegisterValidator, validateRequest, publicSelfRegisterTeacher);
 router.get('/public/registry-card/:uid', getPublicRegistryCardByUid);
 
 // প্রোটেক্টেড রাউট (লগইন আবশ্যক)

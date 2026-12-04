@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { getPortalSettings } from "./config/systemConfig";
 import { getStoredAuthUser } from "./services/axiosClient";
 import { systemSettingsApi } from "./services/studentApiService";
+import ToastProvider from "./components/teacher/context/ToastContext";
 
 const Index = lazy(() => import("./Index"));
 const Info = lazy(() => import("./info"));
@@ -16,7 +17,7 @@ const TeacherDirectoryView = lazy(() => import("./views/TeacherDirectoryView"));
 const TeacherProfileDetailView = lazy(() => import("./views/TeacherProfileDetailView"));
 const StudentAttendanceDetailView = lazy(() => import("./views/StudentAttendanceDetailView"));
 const TeacherAttendanceDetailView = lazy(() => import("./views/TeacherAttendanceDetailView"));
-
+const PayrollManagement = lazy(() => import("./pages/admin/PayrollManagement"));
 const PageLoading = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-live="polite">
     লোড হচ্ছে...
@@ -64,6 +65,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <ToastProvider>
       {maintenanceMode && isAdminBypass && (
         <div className="bg-red-600 text-white text-[11px] font-black text-center py-1.5 px-3 sticky top-0 z-[9999] tracking-wide">
           মেইনটেন্যান্স মোড চালু আছে — সাধারণ ভিজিটর ও শিক্ষকদের জন্য পোর্টাল বন্ধ (শুধুমাত্র অ্যাডমিন অ্যাক্সেস চালু)
@@ -92,10 +94,19 @@ function App() {
         <Route path="/teacher/assign-class" element={withSuspense(TeacherAssignClassView)} />
         <Route path="/teacher/:id/attendance" element={withSuspense(TeacherAttendanceDetailView)} />
         <Route path="/teacher/:id" element={withSuspense(TeacherProfileDetailView)} />
+        <Route
+          path="/admin/payroll"
+          element={
+            ["Admin", "SuperAdmin"].includes(storedUser?.role)
+              ? withSuspense(PayrollManagement)
+              : <Navigate to="/" replace />
+          }
+        />
         <Route path="/topper-finder" element={withSuspense(TopperFinder)} />
         <Route path="/result-analysis" element={withSuspense(ResultAnalysisDashboard)} />
         <Route path="/:Id" element={withSuspense(Info)} />
       </Routes>
+      </ToastProvider>
     </BrowserRouter>
   );
 }
