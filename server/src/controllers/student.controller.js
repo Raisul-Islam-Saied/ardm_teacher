@@ -18,6 +18,7 @@ const {
     generateStudentTokens
 } = require('../services/student.service');
 const { assertK40IdentifierAvailable } = require('../services/k40Identity.service');
+const { escapeRegex } = require('../utils/regex.util');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -321,7 +322,8 @@ const getAllStudents = asyncHandler(async (req, res) => {
     if (feeCategory) filter['feeDetails.feeCategory'] = feeCategory;
 
     if (search) {
-        const regex = { $regex: search.trim(), $options: 'i' };
+        const safeRegex = escapeRegex(search.trim());
+        const regex = { $regex: safeRegex, $options: 'i' };
         filter.$or = [
             { fullNameBng: regex },
             { fullNameEng: regex },

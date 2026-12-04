@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const multer = require('multer');
 const router = express.Router();
 const {
@@ -39,11 +40,24 @@ const {
 // পেনড্রাইভের .dat / .txt ফাইল রিড করার জন্য মেমোরি স্টোরেজ
 const usbUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-router.post('/punch', manualPunchValidationRules, validateRequest, recordPunch);
+router.post(
+    '/punch',
+    protect,
+    restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+    manualPunchValidationRules,
+    validateRequest,
+    recordPunch
+);
 const studentPunchAuth = (req, res, next) => {
     const configuredSecret = process.env.BIOMETRIC_DEVICE_SECRET || process.env.ADMS_SECRET;
     const providedSecret = req.get('x-device-secret');
-    if (configuredSecret && providedSecret && providedSecret === configuredSecret) return next();
+    if (configuredSecret && typeof providedSecret === 'string' && providedSecret.length > 0) {
+        const configuredBuffer = Buffer.from(configuredSecret);
+        const providedBuffer = Buffer.from(providedSecret);
+        const secretMatches = configuredBuffer.length === providedBuffer.length
+            && crypto.timingSafeEqual(configuredBuffer, providedBuffer);
+        if (secretMatches) return next();
+    }
     return protect(req, res, (err) => {
         if (err) return next(err);
         return restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, next);

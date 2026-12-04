@@ -1,4 +1,5 @@
 const moment = require('moment-timezone');
+const mongoose = require('mongoose');
 const Teacher = require('../models/Teacher');
 const Salary = require('../models/Salary');
 const SalaryHistory = require('../models/SalaryHistory');
@@ -13,7 +14,6 @@ const {
     getEffectiveDaysInMonth
 } = require('../services/payroll.service');
 const {
-    PAYROLL_POLICY,
     ATTENDANCE_STATUS,
     ATTENDANCE_RULES,
     PAYMENT_STATUS
@@ -801,14 +801,32 @@ const confirmMonthlyPayrollSheet = asyncHandler(async (req, res) => {
         });
     }
 
-    await Salary.insertMany(salaryDocuments, { ordered: true });
-    await AuditLog.create({
-        action: 'MONTHLY_PAYROLL_SHEET_CONFIRMED',
-        module: 'Payroll',
-        description: `${month}/${year} মাসের ${salaryDocuments.length}টি বেতন সারি নিশ্চিত করে সংরক্ষণ করা হয়েছে।`,
-        performedBy: req.user._id,
-        ipAddress: req.ip
-    });
+    const transactionSession = await mongoose.startSession();
+    try {
+        await transactionSession.withTransaction(async () => {
+            const existingSheetsCountInTransaction = await Salary.countDocuments(
+                { month, year },
+                { session: transactionSession }
+            );
+            if (existingSheetsCountInTransaction > 0) {
+                throw new ApiError(409, 'এই মাসের বেতন শিট ইতিমধ্যে নিশ্চিত ও সংরক্ষিত হয়েছে।');
+            }
+
+            await Salary.insertMany(salaryDocuments, {
+                ordered: true,
+                session: transactionSession
+            });
+            await AuditLog.create([{
+                action: 'MONTHLY_PAYROLL_SHEET_CONFIRMED',
+                module: 'Payroll',
+                description: `${month}/${year} মাসের ${salaryDocuments.length}টি বেতন সারি নিশ্চিত করে সংরক্ষণ করা হয়েছে।`,
+                performedBy: req.user._id,
+                ipAddress: req.ip
+            }], { session: transactionSession });
+        });
+    } finally {
+        await transactionSession.endSession();
+    }
 
     return res.status(201).json(
         new ApiResponse(201, 'বেতন শিট নিশ্চিত করে ডাটাবেইসে সংরক্ষণ করা হয়েছে।', {

@@ -6,6 +6,7 @@ const {
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_JOBS_PER_TICK = 5;
+const MAX_ATTEMPTS = 2;
 const STALE_LOCK_MS = 2 * 60 * 1000;
 const TERMINAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 let workerTimer;
@@ -36,7 +37,7 @@ const isPermanentGmailFailure = (error) => {
 
 const markEmailFailedOrRetry = async (job, error) => {
     const lastError = getSafeGmailFailureMessage(error);
-    const terminal = isPermanentGmailFailure(error);
+    const terminal = isPermanentGmailFailure(error) || Number(job.attempts) >= MAX_ATTEMPTS;
     const delayMs = Math.min(30000 * (2 ** Math.min(Math.max(0, job.attempts - 1), 6)), 30 * 60 * 1000);
     const update = terminal
         ? {

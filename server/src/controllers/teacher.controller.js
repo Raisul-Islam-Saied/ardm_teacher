@@ -23,6 +23,7 @@ const {
 } = require('../services/teacher.service');
 const { assertK40IdentifierAvailable } = require('../services/k40Identity.service');
 const { enqueueTeacherNotification } = require('../services/teacherNotificationEmail.service');
+const { escapeRegex } = require('../utils/regex.util');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -54,8 +55,6 @@ const ADMIN_REGISTER_ALLOWED_FIELDS = [
     'assignedClass', 'canEditAssignedClass', 'employmentType',
     'basicSalary', 'paymentMethod', 'customLeaveQuota'
 ];
-
-const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const sanitizeFieldValue = (field, value) => {
     if (OPTIONAL_ENUM_FIELDS.has(field) && (value === '' || value === null)) {
@@ -451,7 +450,7 @@ const deletePendingTeacher = asyncHandler(async (req, res) => {
         req,
         action: 'DELETE_PENDING_TEACHER_REGISTRATION',
         module: 'Teacher',
-        targetId: deletedTeacher._id,
+        targetId: String(deletedTeacher._id),
         description: `অপেক্ষমাণ শিক্ষক নিবন্ধন স্থায়ীভাবে মুছে ফেলা হয়েছে (ID: ${deletedTeacher.teacherCode || deletedTeacher._id})`
     });
 
@@ -667,6 +666,19 @@ const updateTeacher = asyncHandler(async (req, res) => {
         (teacher.role === ROLES.SUPER_ADMIN || req.body.role === ROLES.SUPER_ADMIN)
     ) {
         throw new ApiError(403, 'সুপার অ্যাডমিন অ্যাকাউন্ট পরিবর্তন বা নির্ধারণের অনুমতি শুধু সুপার অ্যাডমিনের রয়েছে।');
+    }
+    if (
+        req.user.role === ROLES.ADMIN &&
+        [ROLES.ADMIN, ROLES.SUPER_ADMIN].includes(teacher.role)
+    ) {
+        const emailChanged = req.body.email !== undefined
+            && String(req.body.email).trim() !== String(teacher.email || '').trim();
+        const phoneChanged = req.body.phone !== undefined
+            && String(req.body.phone).trim() !== String(teacher.phone || '').trim();
+        const roleChanged = req.body.role !== undefined && req.body.role !== teacher.role;
+        if (emailChanged || phoneChanged || roleChanged) {
+            throw new ApiError(403, 'অ্যাডমিন অ্যাকাউন্টের ইমেইল, ফোন বা রোল অন্য অ্যাডমিন পরিবর্তন করতে পারবে না।');
+        }
     }
     const profileBeforeUpdate = teacher.toObject();
 

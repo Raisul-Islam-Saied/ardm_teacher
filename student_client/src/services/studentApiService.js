@@ -114,6 +114,11 @@ export const systemSettingsApi = {
         }
         return data;
     },
+    /** GET /system/dashboard (Admin/SuperAdmin master overview) */
+    async getDashboard() {
+        const res = await axiosClient.get('/system/dashboard');
+        return res.data?.data || res.data || {};
+    },
 
     /** PUT /system/settings (SuperAdmin / Admin আপডেট) */
     async updateSettings(payload) {

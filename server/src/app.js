@@ -54,18 +54,17 @@ const apiLimiter = rateLimit({
     legacyHeaders: false,
 });
 app.use('/api', apiLimiter);
-app.use(
-    '/api/v1/results',
-    express.text({ type: ['text/plain', 'application/json'], limit: '5mb' }),
-    resultsRoutes
-);
-
 app.use(express.json({ limit: '50kb' }));
 app.use(express.urlencoded({ extended: true, limit: '50kb' }));
 app.use(express.text({ type: ['text/plain', 'application/octet-stream'], limit: '5mb' }));
 app.use(cookieParser());
 app.use(mongoSanitize());
 app.use(hpp());
+app.use(
+    '/api/v1/results',
+    express.text({ type: ['text/plain', 'application/json'], limit: '5mb' }),
+    resultsRoutes
+);
 
 const getK40BridgeSecret = () => (
     process.env.K40_BRIDGE_SECRET

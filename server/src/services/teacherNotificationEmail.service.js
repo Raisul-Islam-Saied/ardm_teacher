@@ -152,7 +152,9 @@ const buildProfileUpdateEmail = (teacher, changes, settings) => {
 const buildApprovalEmail = (teacher, settings) => {
     const subject = 'আপনার শিক্ষক অ্যাকাউন্ট অনুমোদিত হয়েছে';
     const institutionName = settings.madrasahNameBng || 'আবদুর রাজ্জাক দাখিল মাদ্রাসা';
-    const clientOrigin = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[1].trim();
+    const clientOrigin = (process.env.CLIENT_URL || 'http://localhost:5173')
+        .split(',')[0]
+        .trim();
     let portalUrl = clientOrigin;
     try {
         portalUrl = new URL('/teacher', clientOrigin).toString();
@@ -209,6 +211,12 @@ const enqueueTeacherNotification = async ({ eventType, teacher, recipientEmail, 
 
         const to = String(recipientEmail || teacher.email || '').trim();
         if (!to) return false;
+        if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to) || /[\r\n]/.test(to)) {
+            console.warn('[EMAIL_OUTBOX_INVALID_RECIPIENT]', {
+                eventType
+            });
+            return false;
+        }
         const message = buildTeacherNotification(eventType, teacher, settings, changes);
         if (!message) return false;
 

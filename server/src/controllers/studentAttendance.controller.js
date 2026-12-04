@@ -20,6 +20,7 @@ const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { ROLES } = require('../constants/system.constants');
 const { resolveK40PunchOwners } = require('../services/k40Identity.service');
+const { escapeRegex } = require('../utils/regex.util');
 
 const usbUpload = multer({
     storage: multer.memoryStorage(),
@@ -50,11 +51,24 @@ const parseClassFilter = (value) => {
         .filter(Boolean))];
 };
 
+const applyTeacherClassScope = (req, requestedClasses) => {
+    if (req.user.role !== ROLES.TEACHER) return requestedClasses;
+    const assignedClass = normalizeClassBn(req.user.assignedClass);
+    if (!assignedClass) throw new ApiError(403, 'কোনো শ্রেণি অ্যাসাইন না থাকা শিক্ষকদের শ্রেণি-বাইপাসের অনুমতি নেই!');
+    if (requestedClasses.length > 0 && !requestedClasses.includes(assignedClass)) {
+        throw new ApiError(403, `আপনি শুধুমাত্র আপনার নির্ধারিত শ্রেণি (${assignedClass}) দেখতে পারবেন।`);
+    }
+    return [assignedClass];
+};
+
 const getStudentDailyAttendance = asyncHandler(async (req, res) => {
     const date = req.query.date || moment.tz('Asia/Dhaka').format('YYYY-MM-DD');
     if (!validateDate(date)) throw new ApiError(400, 'তারিখ YYYY-MM-DD ফরম্যাটে হতে হবে।');
 
-    const requestedClasses = parseClassFilter(req.query.classBns || req.query.classBn);
+    const requestedClasses = applyTeacherClassScope(
+        req,
+        parseClassFilter(req.query.classBns || req.query.classBn)
+    );
     for (const classBn of requestedClasses) await assertTeacherClassScope(req, classBn, { requireWrite: false });
     if (req.user.role === ROLES.TEACHER) await assertTeacherClassScope(req, null, { requireWrite: false });
 
@@ -73,7 +87,8 @@ const getStudentDailyAttendance = asyncHandler(async (req, res) => {
     if (req.query.studentId) studentQuery._id = req.query.studentId;
     if (req.query.studentCode) studentQuery.studentCode = String(req.query.studentCode).trim();
     if (req.query.search) {
-        const regex = { $regex: String(req.query.search).trim(), $options: 'i' };
+        const safeRegex = escapeRegex(req.query.search.trim());
+        const regex = { $regex: safeRegex, $options: 'i' };
         studentQuery.$or = [
             { fullNameBng: regex },
             { fullNameEng: regex },
@@ -622,7 +637,10 @@ const getStudentAttendanceRangeReport = asyncHandler(async (req, res) => {
     if (startDate > endDate) {
         throw new ApiError(400, 'startDate endDate-এর আগে হতে হবে।');
     }
-    const requestedClasses = parseClassFilter(classBns || classBn);
+    const requestedClasses = applyTeacherClassScope(
+        req,
+        parseClassFilter(classBns || classBn)
+    );
     for (const requestedClass of requestedClasses) await assertTeacherClassScope(req, requestedClass, { requireWrite: false });
     if (req.user.role === ROLES.TEACHER) await assertTeacherClassScope(req, null, { requireWrite: false });
 
@@ -641,7 +659,8 @@ const getStudentAttendanceRangeReport = asyncHandler(async (req, res) => {
     if (studentId) studentQuery._id = studentId;
     if (studentCode) studentQuery.studentCode = String(studentCode).trim();
     if (search) {
-        const regex = { $regex: String(search).trim(), $options: 'i' };
+        const safeRegex = escapeRegex(search.trim());
+        const regex = { $regex: safeRegex, $options: 'i' };
         studentQuery.$or = [
             { fullNameBng: regex },
             { fullNameEng: regex },
@@ -693,6 +712,21 @@ const getStudentAttendanceRangeReport = asyncHandler(async (req, res) => {
     const classSummary = [];
     const studentRows = [];
     const specialDateMap = new Map(specialDates.map((record) => [record.date, record]));
+    const presentCountByClassAndDate = new Map();
+    for (const student of students) {
+        const normalizedClass = String(student.classBn || '').replace(/\u09DF/g, '\u09AF\u09BC').trim();
+        const studentRecords = recordMap.get(String(student._id)) || new Map();
+        for (let offset = 0; offset < maxDays; offset++) {
+            const date = start.clone().add(offset, 'days').format('YYYY-MM-DD');
+            if (student.admissionDate) {
+                const admissionDate = moment.tz(student.admissionDate, 'Asia/Dhaka').format('YYYY-MM-DD');
+                if (date < admissionDate) continue;
+            }
+            if (studentRecords.get(date)?.status !== 'Present') continue;
+            const classKey = `${normalizedClass}|${date}`;
+            presentCountByClassAndDate.set(classKey, (presentCountByClassAndDate.get(classKey) || 0) + 1);
+        }
+    }
 
     for (const student of students) {
         const normalizedClass = String(student.classBn || '').replace(/\u09DF/g, '\u09AF\u09BC').trim();
@@ -741,10 +775,7 @@ const getStudentAttendanceRangeReport = asyncHandler(async (req, res) => {
                     punchTime: record?.punchTime || null
                 });
             } else if (dayStatus === 'PENDING') {
-                const classPresentCount = students.filter((classStudent) => {
-                    if (String(classStudent.classBn || '').replace(/\u09DF/g, '\u09AF\u09BC').trim() !== normalizedClass) return false;
-                    return recordMap.get(String(classStudent._id))?.get(date)?.status === 'Present';
-                }).length;
+                const classPresentCount = presentCountByClassAndDate.get(`${normalizedClass}|${date}`) || 0;
                 const isWorkingDay = classPresentCount >= getClassMinimumPresent(studentAttendancePolicy, normalizedClass);
                 if (isWorkingDay) {
                     workingDays++;
@@ -884,7 +915,10 @@ const getStudentMonthlyAttendance = asyncHandler(async (req, res) => {
     if (month < 1 || month > 12 || year < 2000 || year > 2100) {
         throw new ApiError(400, 'সঠিক month ও year দিন।');
     }
-    const requestedClasses = parseClassFilter(req.query.classBns || req.query.classBn);
+    const requestedClasses = applyTeacherClassScope(
+        req,
+        parseClassFilter(req.query.classBns || req.query.classBn)
+    );
     for (const classBn of requestedClasses) await assertTeacherClassScope(req, classBn, { requireWrite: false });
     if (req.user.role === ROLES.TEACHER) await assertTeacherClassScope(req, null, { requireWrite: false });
 

@@ -75,6 +75,18 @@ const getSystemSettings = asyncHandler(async (req, res) => {
     return res.status(200).json(new ApiResponse(200, 'সিস্টেম কনফিগারেশন', settings));
 });
 
+const collectChangedSettingPaths = (value, prefix = '', depth = 2) => {
+    if (!value || typeof value !== 'object' || depth < 0) return [];
+    if (Array.isArray(value)) return prefix ? [prefix] : [];
+
+    return Object.keys(value).flatMap((key) => {
+        const path = prefix ? `${prefix}.${key}` : key;
+        return typeof value[key] === 'object' && value[key] !== null
+            ? collectChangedSettingPaths(value[key], path, depth - 1)
+            : [path];
+    });
+};
+
 const updateSystemSettings = asyncHandler(async (req, res) => {
     const current = await SystemSettings.getSettings();
     const curPortal = current.studentPortal || {};
@@ -161,7 +173,10 @@ const updateSystemSettings = asyncHandler(async (req, res) => {
         description: 'সিস্টেম পলিসি ও স্টুডেন্ট পোর্টাল সেটিংস আপডেট করা হয়েছে',
         performedBy: req.user._id,
         ipAddress: req.ip,
-        metadata: req.body
+        metadata: {
+            changedTopLevelFields: Object.keys(req.body || {}),
+            changedSettingPaths: collectChangedSettingPaths(req.body)
+        }
     });
 
     return res.status(200).json(

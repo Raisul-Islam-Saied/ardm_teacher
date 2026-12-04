@@ -253,6 +253,26 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
 
     parsedEntries.sort((a, b) => a.punchMoment.valueOf() - b.punchMoment.valueOf());
     const ownerMap = await resolveK40PunchOwners(parsedEntries.map(({ deviceId }) => deviceId));
+    const studentEntries = parsedEntries.filter(({ deviceId }) => ownerMap.get(deviceId)?.type === 'student');
+    const studentIds = [...new Set(studentEntries
+        .map(({ deviceId }) => String(ownerMap.get(deviceId).record._id))
+        .filter(Boolean))];
+    const studentDates = [...new Set(studentEntries
+        .map(({ punchMoment }) => punchMoment.format('YYYY-MM-DD')))];
+    const dayStateCache = new Map();
+    for (const date of studentDates) {
+        dayStateCache.set(date, await getDayState(date));
+    }
+    const existingStudentAttendance = studentIds.length && studentDates.length
+        ? await StudentAttendance.find({
+            studentId: { $in: studentIds },
+            date: { $in: studentDates }
+        }).lean()
+        : [];
+    const existingByStudentAndDate = new Map();
+    existingStudentAttendance.forEach((record) => {
+        existingByStudentAndDate.set(`${String(record.studentId)}|${record.date}`, record);
+    });
     const teacherLogs = parsedEntries
         .filter(({ deviceId }) => ownerMap.get(deviceId)?.type === 'teacher')
         .map(({ line }) => line)
@@ -264,7 +284,8 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
         if (owner?.type !== 'student') continue;
         const student = owner.record;
 
-        const dayState = await getDayState(punchMoment.format('YYYY-MM-DD'));
+        const date = punchMoment.format('YYYY-MM-DD');
+        const dayState = dayStateCache.get(date);
         if (dayState.isHoliday) {
             ackItems.push({
                 key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
@@ -278,8 +299,8 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
             continue;
         }
         const evaluation = evaluateStudentPunch(punchMoment, dayState.policy);
-        const date = punchMoment.format('YYYY-MM-DD');
-        const existing = await StudentAttendance.findOne({ studentId: student._id, date }).lean();
+        const existingKey = `${String(student._id)}|${date}`;
+        const existing = existingByStudentAndDate.get(existingKey);
         if (existing?.isManuallyEdited) {
             ackItems.push({
                 key: `${deviceId}|${punchMoment.format('YYYY-MM-DD HH:mm:ss')}`,
@@ -327,7 +348,7 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
                 : punchMoment.toDate())
             : punchMoment.toDate();
 
-        await StudentAttendance.findOneAndUpdate(
+        const savedRecord = await StudentAttendance.findOneAndUpdate(
             { studentId: student._id, date: punchMoment.format('YYYY-MM-DD') },
             {
                 $set: {
@@ -349,6 +370,7 @@ const zkTecoReceiveLogs = asyncHandler(async (req, res) => {
             },
             { upsert: true, new: true, runValidators: true }
         );
+        existingByStudentAndDate.set(existingKey, savedRecord.toObject ? savedRecord.toObject() : savedRecord);
         affectedDates.add(date);
         studentSynced++;
         ackItems.push({
