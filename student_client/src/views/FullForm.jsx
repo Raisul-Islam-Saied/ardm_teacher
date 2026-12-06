@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import jsQR from 'jsqr';
 import InlinePhotoCropper from '../components/InlinePhotoCropper';
 import {
   CLASS_LIST_BN,
@@ -252,7 +253,7 @@ const QrScannerModal = ({ isOpen, onClose, onDetected }) => {
     setManualText('');
 
     const hasNativeDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window;
-    setSupported(hasNativeDetector);
+    setSupported(true);
 
     const startCamera = async () => {
       try {
@@ -291,6 +292,59 @@ const QrScannerModal = ({ isOpen, onClose, onDetected }) => {
                 }
               }
             } catch {}
+            rafRef.current = requestAnimationFrame(scanLoop);
+          };
+          rafRef.current = requestAnimationFrame(scanLoop);
+        } else {
+          const detectorCanvas = document.createElement('canvas');
+          const detectorContext = detectorCanvas.getContext('2d', { willReadFrequently: true });
+          let lastScanAt = 0;
+
+          const scanLoop = () => {
+            if (!active || !videoRef.current) return;
+            const now = performance.now();
+            if (now - lastScanAt >= 100) {
+              lastScanAt = now;
+              try {
+                if (videoRef.current.readyState >= 2 && detectorContext) {
+                  const sourceWidth = videoRef.current.videoWidth;
+                  const sourceHeight = videoRef.current.videoHeight;
+                  if (sourceWidth && sourceHeight) {
+                    const maxDimension = 960;
+                    const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+                    detectorCanvas.width = Math.round(sourceWidth * scale);
+                    detectorCanvas.height = Math.round(sourceHeight * scale);
+                    detectorContext.drawImage(
+                      videoRef.current,
+                      0,
+                      0,
+                      detectorCanvas.width,
+                      detectorCanvas.height
+                    );
+                    const imageData = detectorContext.getImageData(
+                      0,
+                      0,
+                      detectorCanvas.width,
+                      detectorCanvas.height
+                    );
+                    const decoded = jsQR(
+                      imageData.data,
+                      imageData.width,
+                      imageData.height,
+                      { inversionAttempts: 'attemptBoth' }
+                    );
+                    if (decoded?.data) {
+                      const code = extractStudentCode(decoded.data);
+                      if (code) {
+                        active = false;
+                        onDetected(code);
+                        return;
+                      }
+                    }
+                  }
+                }
+              } catch {}
+            }
             rafRef.current = requestAnimationFrame(scanLoop);
           };
           rafRef.current = requestAnimationFrame(scanLoop);
