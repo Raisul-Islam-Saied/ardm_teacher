@@ -450,11 +450,7 @@ const deletePendingTeacher = asyncHandler(async (req, res) => {
         req,
         action: 'DELETE_PENDING_TEACHER_REGISTRATION',
         module: 'Teacher',
-<<<<<<< HEAD
         targetId: String(deletedTeacher._id),
-=======
-        targetId: deletedTeacher._id,
->>>>>>> 289cb13 (hhh)
         description: `অপেক্ষমাণ শিক্ষক নিবন্ধন স্থায়ীভাবে মুছে ফেলা হয়েছে (ID: ${deletedTeacher.teacherCode || deletedTeacher._id})`
     });
 

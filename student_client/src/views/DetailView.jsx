@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import signImg from '../assets/principal-sign.png';
 import { CONFIG, DEFAULT_IMAGE } from '../config/systemConfig';
-import { canDeleteStudent, canEditStudent } from '../models/studentModel';
+import { canDeleteStudent, canEditStudent, formatBloodGroup } from '../models/studentModel';
 import { studentAttendanceApi } from '../services/studentApiService';
 import { CLASS_PALETTE } from './UIComponents';
 
@@ -128,7 +128,7 @@ const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelet
 
   const delay = (i) => `${i * 0.07}s`;
 
-  // ── PRINT / ACTION HANDLERS (100% UNCHANGED VERBATIM) ──
+  // ── PRINT / ACTION HANDLERS ──
 const handlePrintIDCard = () => {
   // QR Code Data preparation
   const qrData = `${window.location.origin}/${data.ID}`;
@@ -144,18 +144,11 @@ const handlePrintIDCard = () => {
           @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap');
           
           @media print {
-          @page {
-  size: A4 ;
-  margin: 5mm;
-}
-
+            @page { size: A4 landscape; margin: 0mm; }
             body { 
               background: white; 
               -webkit-print-color-adjust: exact; 
               print-color-adjust: exact;
-            }
-            .print-container {
-                margin: 20px;
             }
           }
 
@@ -163,15 +156,23 @@ const handlePrintIDCard = () => {
             font-family: 'Noto Sans Bengali', sans-serif;
             background: white;
             margin: 0;
-            display: flex;
-            justify-content: left;
-            padding-left: 20px;
-            padding-top: 20px;
+          }
+
+          .page {
+            width: 297mm;
+            height: 210mm;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 20px;
+            justify-items: center;
+            align-items: center;
+            page-break-after: always;
           }
 
           .print-container {
             display: flex;
-            gap: 20px;
+            gap: 2px;
             align-items: flex-start;
           }
 
@@ -179,17 +180,17 @@ const handlePrintIDCard = () => {
             width: 2.125in;
             height: 3.375in;
             position: relative;
-            background: #fff;
+            background: #E5EDF8;
             border-radius: 8px;
             overflow: hidden;
            
-            border: 1px solid #ddd;
+            border: 1px solid #B4C7E0;
             box-sizing: border-box;
           }
 
           /* --- FRONT DESIGN (ORIGINAL) --- */
           .front-header {
-            background: linear-gradient(to bottom, #0f172a 0%, #1e293b 100%);
+            background: linear-gradient(to bottom, #12315C 0%, #245AA5 100%);
             height: 65px;
             color: white;
             text-align: center;
@@ -206,13 +207,13 @@ const handlePrintIDCard = () => {
              left: 0;
              width: 100%;
              height: 30px;
-             background: #1e293b;
+             background: #245AA5;
              border-radius: 0 0 50% 50%;
              z-index: -1;
           }
 
           .front-header h2 {
-            font-size: 12px;
+            font-size: 11.5px;
             margin: 0;
             font-weight: 700;
             text-transform: uppercase;
@@ -229,13 +230,13 @@ const handlePrintIDCard = () => {
 
        
   .photo-box {
-        width: 100px;
-        height: 100px;
+        width: 72px;
+        height: 72px;
   margin: -10px auto 0;
   position: relative;
   z-index: 2;
   background: white;
-  padding: 1px;
+  padding: 3px;
   border-radius: 6px;
   box-shadow: 0 3px 8px rgba(0,0,0,0.15);
 }
@@ -255,11 +256,11 @@ const handlePrintIDCard = () => {
             margin-bottom: 7px;
           }
           
-          .s-name-en { font-size: 12px; font-weight: 800; color: #1e293b; text-transform: uppercase; line-height: 1.2; }
-          .s-name-bn { font-size: 11px; font-weight: 600; color: #334155; }
+          .s-name-en { font-size: 12px; font-weight: 800; color: #000; text-transform: uppercase; line-height: 1.2; }
+          .s-name-bn { font-size: 11px; font-weight: 600; color: #000; }
           
           .id-pill {
-             background: #0f172a;
+             background: #163E73;
              color: white;
              font-size: 9px;
              padding: 1px 8px;
@@ -278,13 +279,13 @@ const handlePrintIDCard = () => {
           .info-table td {
              font-size: 10.5px;
              padding: 1.5px 5px;
-             color: #0f172a;
+             color: #000;
              vertical-align: middle;
           }
           
           .info-table .lbl {
              font-weight: 700;
-             color: #64748b;
+             color: #333;
              width: 40px;
              text-align: left;
           }
@@ -295,7 +296,7 @@ const handlePrintIDCard = () => {
           }
           
           .info-table .row-border {
-             border-bottom: 1px dotted #cbd5e1;
+             border-bottom: 1px dotted #C2D3E8;
           }
 
           .signature-area {
@@ -306,13 +307,13 @@ const handlePrintIDCard = () => {
           }
           .sig-line {
              width: 60px;
-             border-top: 1px solid #0f172a;
+             border-top: 1px solid #163E73;
              margin-bottom: 2px;
           }
           .sig-text {
              font-size: 6px;
              font-weight: 700;
-             color: #0f172a;
+             color: #000;
           }
 
           /* --- BACK DESIGN (PROFESSIONAL) --- */
@@ -320,13 +321,13 @@ const handlePrintIDCard = () => {
              height: 100%;
              display: flex;
              flex-direction: column;
-             background: #fff;
+             background: #E5EDF8;
              position: relative;
           }
 
           .back-top-strip {
              height: 30px;
-             background: #0f172a;
+             background: #163E73;
              width: 100%;
           }
 
@@ -340,25 +341,10 @@ const handlePrintIDCard = () => {
              z-index: 1;
           }
 
-          /* Watermark Effect */
-          .watermark-logo {
-             position: absolute;
-             top: 50%;
-             left: 50%;
-             transform: translate(-50%, -50%);
-             font-size: 60px;
-             opacity: 0.05;
-             color: #000;
-             z-index: 0;
-             font-weight: bold;
-             pointer-events: none;
-             white-space: nowrap;
-          }
-
           .guardian-card {
              width: 100%;
-             border: 1px solid #e2e8f0;
-             background: #f8fafc;
+             border: 1px solid #B4C7E0;
+             background: #CFDEF0;
              border-radius: 6px;
              padding: 6px;
              margin-bottom: 8px;
@@ -370,16 +356,16 @@ const handlePrintIDCard = () => {
              font-size: 8px;
              font-weight: 700;
              text-transform: uppercase;
-             color: #64748b;
+             color: #000;
              margin-bottom: 3px;
-             border-bottom: 1px solid #cbd5e1;
+             border-bottom: 1px solid #B5C9E2;
              padding-bottom: 2px;
              display: block;
           }
 
           .address-text {
              font-size: 9px;
-             color: #334155;
+             color: #000;
              line-height: 1.3;
              font-weight: 500;
           }
@@ -390,9 +376,9 @@ const handlePrintIDCard = () => {
              gap: 8px;
              margin: 5px 0 8px;
              width: 100%;
-             background: #fff;
+             background: #C9DCF4;
              padding: 4px;
-             border: 1px dashed #cbd5e1;
+             border: 1px dashed #3F70B8;
              border-radius: 6px;
              box-sizing: border-box;
           }
@@ -408,16 +394,17 @@ const handlePrintIDCard = () => {
              text-align: left;
           }
 
-          .valid-label { font-size: 7px; color: #64748b; text-transform: uppercase; font-weight: 700; }
-          .valid-year { 
-             font-size: 14px; 
-             font-weight: 800; 
-             color: #0f172a; 
+          .valid-label { font-size: 7px; color: #000; text-transform: uppercase; font-weight: 700; }
+          .valid-year {
+             font-size: 14px;
+             font-weight: 800;
+             color: #000;
              font-family: 'Oswald', sans-serif;
              display: block;
              margin-top: -2px;
           }
-          .scan-hint { font-size: 6px; color: #94a3b8; margin-top: 2px; }
+          .scan-hint { font-size: 6px; color: #000; margin-top: 2px; }
+          .biometric-device-id { font-size: 6px; color: #000; margin-top: 2px; overflow-wrap: anywhere; }
 
           .rules-list {
              width: 100%;
@@ -430,7 +417,7 @@ const handlePrintIDCard = () => {
           }
           .rules-list li {
              font-size: 7px;
-             color: #475569;
+             color: #000;
              margin-bottom: 2px;
              line-height: 1.2;
           }
@@ -450,7 +437,7 @@ const handlePrintIDCard = () => {
           .emergency-num { font-size: 10px; font-weight: 800; color: #b91c1c; }
 
           .return-strip {
-             background: #0f172a;
+             background: #163E73;
              color: white;
              font-size: 7px;
              text-align: center;
@@ -462,6 +449,7 @@ const handlePrintIDCard = () => {
         </style>
       </head>
       <body>
+        <div class="page">
         <div class="print-container">
           
           <!-- FRONT SIDE (ORIGINAL) -->
@@ -499,6 +487,10 @@ const handlePrintIDCard = () => {
                    <td class="lbl">DOB</td>
                    <td class="val">: <span style="font-weight:800;">${formatDate(data.DOB)}</span></td>
                 </tr>  
+                <tr class="row-border">
+                   <td class="lbl">Blood</td>
+                   <td class="val">: <span style="color:#ef4444; font-weight:800;">${formatBloodGroup(data.BloodGroup)}</span></td>
+                </tr>
                 
                 <tr>
                    <td class="lbl">Mobile</td>
@@ -535,14 +527,6 @@ const handlePrintIDCard = () => {
                 
                 
                 <div class="back-content">
-                   <div class="watermark-logo">
-  ${CONFIG.APP_NAME
-    .split(' ')
-    .map(word => word.charAt(0).toUpperCase())
-    .join('')}
-</div>
-
-
                    <div class="guardian-card">
                       <span class="section-title">Permanent Address</span>
                     <div class="address-text">
@@ -558,8 +542,6 @@ const handlePrintIDCard = () => {
     .join(', ')
   }।
 </div>
-<span class="section-title">Blood Group : <span style="color:#ef4444; font-weight:800;">${data.BloodGroup || 'N/A'}</span> </span>
-      
 
                    </div>
 
@@ -569,6 +551,7 @@ const handlePrintIDCard = () => {
                          <div class="valid-label">Academic Session</div>
                          <div class="valid-year">${data.Session} - ${parseInt(data.Session)+1}</div>
                          <div class="scan-hint">Scan to verify student profile</div>
+                         <div class="biometric-device-id">Biometric Device ID: ${data.BiometricId || data.biometricDeviceId || 'N/A'}</div>
                       </div>
                    </div>
 
@@ -587,7 +570,7 @@ const handlePrintIDCard = () => {
                    <div class="emergency-footer">
                       <div class="emergency-label">this id card is valid until
 </div>
-                      <div class="emergency-num" style="text-transform: uppercase;">31 January 2027</div>
+                      <div class="emergency-num" style="text-transform: uppercase;">31 January ${parseInt(data.Session) + 1}</div>
                    </div>
 
                 </div>
@@ -598,6 +581,7 @@ const handlePrintIDCard = () => {
              </div>
           </div>
 
+        </div>
         </div>
       </body>
     </html>
