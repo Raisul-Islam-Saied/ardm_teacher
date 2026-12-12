@@ -39,6 +39,14 @@ export const formatDate = (dateStr) => {
   });
 };
 
+export const formatBloodGroup = (bloodGroup) => {
+  const clean = String(bloodGroup || '').trim();
+  if (!clean || clean === 'N/A') return 'N/A';
+  if (clean.endsWith('+')) return `${clean} (Positive)`;
+  if (clean.endsWith('-')) return `${clean} (Negative)`;
+  return clean;
+};
+
 export const REGEX = {
   BANGLA: /^[\u0980-\u09FF\s.]+$/,
   ENGLISH: /^[a-zA-Z\s.]+$/,

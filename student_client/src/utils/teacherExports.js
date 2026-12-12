@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { CONFIG, DEFAULT_IMAGE } from '../config/systemConfig';
 
 // ================================================================
@@ -240,127 +241,100 @@ export const downloadTeacherContactsVCF = async (teachers = [], setContactProgre
 // ================================================================
 export const downloadTeacherExcel = (teachers = []) => {
   if (!teachers.length) return;
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const sortedTeachers = [...teachers].sort((a, b) =>
+    (a.rankingMetrics?.overallMadrasahRank ?? 999999) -
+    (b.rankingMetrics?.overallMadrasahRank ?? 999999)
+  );
 
-  const headers = [
-    'Rank', 'Composite Score', 'Teacher ID', 'UID', 'Biometric ID', 'Index No',
-    'Name (Bn)', 'Name (En)', 'Father (Bn)', 'Father (En)', 'Mother (Bn)', 'Mother (En)',
-    'Date of Birth', 'Gender', 'Religion', 'Blood Group', 'Marital Status',
-    'NID Number', 'Birth Reg No',
-    'Phone', 'Email', 'Emergency Contact Name', 'Emergency Relation', 'Emergency Phone',
-    'Designation (Bn)', 'Designation (En)', 'Staff Category', 'Subject', 'Assigned Class',
-    'Can Edit Class', 'Employment Type', 'Joining Date', 'Resignation Date',
-    'Basic Salary (BDT)', 'Payment Method', 'Leave Quota',
-    'Bank Name', 'Branch Name', 'Account Holder', 'Account Number', 'Routing Number',
-    'Academic Qualifications', 'Highest Degree Weight', 'Best Normalized GPA', 'Avg Normalized GPA',
-    'Present House (Bn)', 'Present House (En)', 'Present Village (Bn)', 'Present Village (En)',
-    'Present Union (Bn)', 'Present Union (En)', 'Present Ward', 'Present Post Office', 'Present Post Code',
-    'Present Upazila (Bn)', 'Present Upazila (En)', 'Present District (Bn)', 'Present District (En)',
-    'Present Division (Bn)', 'Present Division (En)',
-    'Permanent House (Bn)', 'Permanent House (En)', 'Permanent Village (Bn)', 'Permanent Village (En)',
-    'Permanent Union (Bn)', 'Permanent Union (En)', 'Permanent Ward', 'Permanent Post Office', 'Permanent Post Code',
-    'Permanent Upazila (Bn)', 'Permanent Upazila (En)', 'Permanent District (Bn)', 'Permanent District (En)',
-    'Permanent Division (Bn)', 'Permanent Division (En)',
-    'Portal Role', 'Registration Status', 'Is Active', 'Image URL', 'Created At'
-  ];
-
-  const rows = teachers.map((t, i) => {
+  const registerRows = sortedTeachers.map((t, i) => {
     const p = t.presentAddress || {};
-    const pm = t.permanentAddress || {};
     const b = t.bankDetails || {};
     const rm = t.rankingMetrics || {};
-    return [
-      rm.overallMadrasahRank ?? (i + 1),
-      rm.compositeRankScore ?? '',
-      `'${t.teacherCode || ''}`,
-      t.uid || '',
-      t.biometricDeviceId ?? '',
-      t.indexNumber ? `'${t.indexNumber}` : '',
-      t.fullNameBng || '',
-      t.fullNameEng || '',
-      t.fathersNameBng || '',
-      t.fathersNameEng || '',
-      t.mothersNameBng || '',
-      t.mothersNameEng || '',
-      toISODate(t.dateOfBirth),
-      t.gender || '',
-      t.religion || '',
-      t.bloodGroup || 'N/A',
-      t.maritalStatus || '',
-      t.nidNumber ? `'${t.nidNumber}` : '',
-      t.birthRegNumber ? `'${t.birthRegNumber}` : '',
-      `'${t.phone || ''}`,
-      t.email || '',
-      t.emergencyContact?.contactName || '',
-      t.emergencyContact?.relationship || '',
-      t.emergencyContact?.phone ? `'${t.emergencyContact.phone}` : '',
-      t.designationBng || '',
-      t.designation || '',
-      t.staffCategory || '',
-      t.subject || '',
-      t.assignedClass || '',
-      t.canEditAssignedClass ? 'Yes' : 'No',
-      t.employmentType || '',
-      toISODate(t.joiningDate),
-      toISODate(t.resignationDate),
-      t.basicSalary ?? 0,
-      t.paymentMethod || '',
-      t.customLeaveQuota ?? '',
-      b.bankName || '',
-      b.branchName || '',
-      b.accountHolderName || '',
-      b.accountNumber ? `'${b.accountNumber}` : '',
-      b.routingNumber ? `'${b.routingNumber}` : '',
-      fmtAllQualifications(t.academicQualifications),
-      rm.highestDegreeWeight ?? '',
-      rm.highestDegreeNormalizedGpa ?? '',
-      rm.averageNormalizedGpa ?? '',
-      p.houseNameBn || p.houseOrRoad || '',
-      p.houseNameEn || p.houseOrRoad || '',
-      p.villageBn || p.village || '',
-      p.villageEn || p.village || '',
-      p.unionBn || '',
-      p.unionEn || '',
-      p.wardNo || '',
-      p.postOffice || '',
-      p.postCode || '',
-      p.upazilaBn || p.upazila || '',
-      p.upazilaEn || p.upazila || '',
-      p.districtBn || p.district || '',
-      p.districtEn || p.district || '',
-      p.divisionBn || '',
-      p.divisionEn || '',
-      pm.houseNameBn || pm.houseOrRoad || '',
-      pm.houseNameEn || pm.houseOrRoad || '',
-      pm.villageBn || pm.village || '',
-      pm.villageEn || pm.village || '',
-      pm.unionBn || '',
-      pm.unionEn || '',
-      pm.wardNo || '',
-      pm.postOffice || '',
-      pm.postCode || '',
-      pm.upazilaBn || pm.upazila || '',
-      pm.upazilaEn || pm.upazila || '',
-      pm.districtBn || pm.district || '',
-      pm.districtEn || pm.district || '',
-      pm.divisionBn || '',
-      pm.divisionEn || '',
-      t.role || '',
-      t.registrationStatus || '',
-      t.isActive !== false ? 'Active' : 'Inactive',
-      t.profilePicture?.url || '',
-      toISODate(t.createdAt)
-    ];
+    return {
+      'ক্রমিক': i + 1,
+      'র‍্যাংক': rm.overallMadrasahRank ?? i + 1,
+      'টিচার আইডি': t.teacherCode || '',
+      'বায়োমেট্রিক আইডি': t.biometricDeviceId ?? '',
+      'ইনডেক্স নম্বর': t.indexNumber || '',
+      'নাম (বাংলা)': t.fullNameBng || '',
+      'নাম (ইংরেজি)': t.fullNameEng || '',
+      'পদবি': t.designationBng || t.designation || '',
+      'ক্যাটাগরি': t.staffCategory || '',
+      'শ্রেণি': t.assignedClass || '',
+      'বিষয়': t.subject || '',
+      'নিয়োগের ধরন': t.employmentType || '',
+      'যোগদানের তারিখ': toISODate(t.joiningDate),
+      'মোবাইল': t.phone || '',
+      'ইমেইল': t.email || '',
+      'জন্ম তারিখ': toISODate(t.dateOfBirth),
+      'লিঙ্গ': t.gender || '',
+      'রক্তের গ্রুপ': t.bloodGroup || '',
+      'ধর্ম': t.religion || '',
+      'বৈবাহিক অবস্থা': t.maritalStatus || '',
+      'পিতা': t.fathersNameBng || '',
+      'মাতা': t.mothersNameBng || '',
+      'জরুরি ব্যক্তি': t.emergencyContact?.contactName || '',
+      'সম্পর্ক': t.emergencyContact?.relationship || '',
+      'জরুরি ফোন': t.emergencyContact?.phone || '',
+      'NID': t.nidNumber || '',
+      'Birth Registration': t.birthRegNumber || '',
+      'বেসিক বেতন': t.basicSalary ?? 0,
+      'বেতনের পদ্ধতি': t.paymentMethod || '',
+      'ছুটির কোটা': t.customLeaveQuota ?? '',
+      'ব্যাংক': b.bankName || '',
+      'শাখা': b.branchName || '',
+      'হোল্ডারের নাম': b.accountHolderName || '',
+      'একাউন্ট নম্বর': b.accountNumber || '',
+      'Routing Number': b.routingNumber || '',
+      'বর্তমান ঠিকানা': fmtAddressBn(p),
+      'বর্তমান ঠিকানা (English)': fmtAddressEn(p),
+      'স্থায়ী ঠিকানা': fmtAddressBn(t.permanentAddress),
+      'স্থায়ী ঠিকানা (English)': fmtAddressEn(t.permanentAddress),
+      'শিক্ষাগত যোগ্যতা': fmtAllQualifications(t.academicQualifications),
+      'Status': t.isActive !== false ? 'Active' : 'Inactive',
+      'Registration': t.registrationStatus || ''
+    };
   });
 
-  const csvContent = '\uFEFF' + [headers, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Teacher_Data_${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const qualificationRows = sortedTeachers.flatMap((t, i) =>
+    (Array.isArray(t.academicQualifications) ? t.academicQualifications : []).map((q, qi) => ({
+      'ক্রমিক': i + 1,
+      'টিচার আইডি': t.teacherCode || '',
+      'নাম': t.fullNameBng || t.fullNameEng || '',
+      'দৈর্ঘ্য': qi + 1,
+      'পরীক্ষা/ডিগ্রি': q.examTitle || q.degreeLevel || '',
+      'বিষয়/গ্রুপ': q.majorOrGroup || '',
+      'বোর্ড/বিশ্ববিদ্যালয়': q.boardOrUniversity || '',
+      'পাসের বছর': q.passingYear || '',
+      'ফলাফল': fmtQualificationLine(q)
+    }))
+  );
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(registerRows), 'Teacher Register');
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(qualificationRows), 'Qualifications');
+
+  const registerSheet = workbook.Sheets['Teacher Register'];
+  const qualificationSheet = workbook.Sheets['Qualifications'];
+  registerSheet['!cols'] = [
+    { wch: 8 }, { wch: 8 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+    { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 16 }, { wch: 12 },
+    { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 24 },
+    { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 },
+    { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 14 },
+    { wch: 16 }, { wch: 18 }, { wch: 12 }, { wch: 14 }, { wch: 10 },
+    { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 },
+    { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 42 },
+    { wch: 12 }, { wch: 16 }
+  ];
+  registerSheet['!freeze'] = { xSplit: 5, ySplit: 1 };
+  qualificationSheet['!cols'] = [
+    { wch: 8 }, { wch: 14 }, { wch: 22 }, { wch: 8 }, { wch: 18 },
+    { wch: 18 }, { wch: 24 }, { wch: 12 }, { wch: 42 }
+  ];
+  qualificationSheet['!freeze'] = { xSplit: 3, ySplit: 1 };
+
+  XLSX.writeFile(workbook, `ARDM_Teacher_Register_${new Date().toISOString().slice(0, 10)}.xlsx`);
 };
 
 // ================================================================
@@ -493,19 +467,18 @@ export const printTeacherPdfInfo = (teachers = []) => {
   if (!teachers.length) return;
   const w = window.open('', '_blank', 'height=950,width=1100');
   if (!w) return alert('পপআপ ব্লক হয়েছে!');
-  const issuedOn = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const pagesHtml = teachers.map((t, idx) => {
+    const rank = t.rankingMetrics?.overallMadrasahRank ?? (idx + 1);
+    const b = t.bankDetails || {};
+    const quals = Array.isArray(t.academicQualifications) ? t.academicQualifications : [];
+    const history = Array.isArray(t.employmentHistory) ? t.employmentHistory : [];
+    const employmentPeriod = history.length
+      ? history.map((h) => `${fmtDate(h.startDate)} - ${h.endDate ? fmtDate(h.endDate) : 'চলমান'}`).join(', ')
+      : `${fmtDate(t.joiningDate)} - ${t.resignationDate ? fmtDate(t.resignationDate) : 'চলমান'}`;
 
-  const pagesHtml = teachers
-    .map((t, idx) => {
-      const rank = t.rankingMetrics?.overallMadrasahRank ?? (idx + 1);
-      const b = t.bankDetails || {};
-      const quals = Array.isArray(t.academicQualifications) ? t.academicQualifications : [];
-      const history = Array.isArray(t.employmentHistory) ? t.employmentHistory : [];
-
-      return `
+    return `
       <div class="page">
-        <div class="sheet">
-          <!-- INSTITUTIONAL LETTERHEAD (B&W) -->
+        <article class="sheet">
           <div class="header">
             <h1>${CONFIG.APP_NAME}</h1>
             <p class="bn-inst">আবদুর রাজ্জাক দাখিল মাদরাসা · সরফভাটা, রাঙ্গুনিয়া, চট্টগ্রাম</p>
@@ -520,171 +493,101 @@ export const printTeacherPdfInfo = (teachers = []) => {
             <span>Status: <b>${t.isActive !== false ? 'Active' : 'Inactive'} (${t.registrationStatus || 'Approved'})</b></span>
           </div>
 
-          <!-- TOP IDENTITY + PHOTO -->
           <div class="top-row">
             <div class="photo-box">
-              <img src="${t.profilePicture?.url || DEFAULT_IMAGE}" />
+              <img src="${t.profilePicture?.url || DEFAULT_IMAGE}" alt="${t.fullNameEng || t.fullNameBng || 'Teacher'}" />
               <div class="photo-cap">Rank #${rank}</div>
               <div class="photo-sub">${t.employmentType || 'Non-MPO'}</div>
             </div>
-
-            <table class="info-table">
-              <tr>
-                <td class="lbl">নাম (বাংলা)</td><td class="val bold">${t.fullNameBng || 'N/A'}</td>
-                <td class="lbl">Full Name (En)</td><td class="val bold">${t.fullNameEng || 'N/A'}</td>
-              </tr>
-              <tr>
-                <td class="lbl">পিতার নাম (বাংলা)</td><td class="val">${t.fathersNameBng || 'N/A'}</td>
-                <td class="lbl">Father's Name (En)</td><td class="val">${t.fathersNameEng || 'N/A'}</td>
-              </tr>
-              <tr>
-                <td class="lbl">মাতার নাম (বাংলা)</td><td class="val">${t.mothersNameBng || 'N/A'}</td>
-                <td class="lbl">Mother's Name (En)</td><td class="val">${t.mothersNameEng || 'N/A'}</td>
-              </tr>
-              <tr>
-                <td class="lbl">জন্ম তারিখ (DOB)</td><td class="val">${fmtDate(t.dateOfBirth)}</td>
-                <td class="lbl">রক্তের গ্রুপ (Blood)</td><td class="val bold">${t.bloodGroup || 'N/A'}</td>
-              </tr>
-              <tr>
-                <td class="lbl">লিঙ্গ ও ধর্ম</td><td class="val">${t.gender || 'N/A'} · ${t.religion || 'N/A'}</td>
-                <td class="lbl">বৈবাহিক অবস্থা</td><td class="val">${t.maritalStatus || 'N/A'}</td>
-              </tr>
-              <tr>
-                <td class="lbl">NID নম্বর</td><td class="val mono">${t.nidNumber || 'N/A'}</td>
-                <td class="lbl">জন্ম নিবন্ধন (BRN)</td><td class="val mono">${t.birthRegNumber || 'N/A'}</td>
-              </tr>
+            <table class="info-table identity-table">
+              <tbody>
+                <tr><td class="lbl">নাম</td><td class="val bold">${t.fullNameBng || 'N/A'}</td><td class="lbl">Name</td><td class="val bold">${t.fullNameEng || 'N/A'}</td></tr>
+                <tr><td class="lbl">পিতা</td><td class="val">${t.fathersNameBng || 'N/A'}</td><td class="lbl">Father</td><td class="val">${t.fathersNameEng || 'N/A'}</td></tr>
+                <tr><td class="lbl">মাতা</td><td class="val">${t.mothersNameBng || 'N/A'}</td><td class="lbl">Mother</td><td class="val">${t.mothersNameEng || 'N/A'}</td></tr>
+                <tr><td class="lbl">জন্ম / DOB</td><td class="val">${fmtDate(t.dateOfBirth)}</td><td class="lbl">রক্ত / Blood</td><td class="val bold">${t.bloodGroup || 'N/A'}</td></tr>
+                <tr><td class="lbl">লিঙ্গ / Gender</td><td class="val">${t.gender || 'N/A'}</td><td class="lbl">ধর্ম / Religion</td><td class="val">${t.religion || 'N/A'}</td></tr>
+                <tr><td class="lbl">বৈবাহিক অবস্থা / Marital Status</td><td class="val">${t.maritalStatus || 'N/A'}</td><td class="lbl">NID / BRN</td><td class="val mono">${t.nidNumber || 'N/A'} / ${t.birthRegNumber || 'N/A'}</td></tr>
+                <tr><td class="lbl">UID</td><td colspan="3" class="val mono">${t.uid || 'N/A'}</td></tr>
+              </tbody>
             </table>
           </div>
 
-          <!-- INSTITUTIONAL & JOB DETAILS -->
-          <div class="sec-title">১. প্রাতিষ্ঠানিক ও চাকরির তথ্য (Institutional & Service Information)</div>
-          <table class="info-table">
-            <tr>
-              <td class="lbl">পদবি (বাংলা)</td><td class="val bold">${t.designationBng || 'N/A'}</td>
-              <td class="lbl">Designation (En)</td><td class="val">${t.designation || 'N/A'}</td>
-            </tr>
-            <tr>
-              <td class="lbl">স্টাফ ক্যাটাগরি</td><td class="val">${t.staffCategory || 'N/A'}</td>
-              <td class="lbl">চাকরির ধরন</td><td class="val">${t.employmentType || 'N/A'}</td>
-            </tr>
-            <tr>
-              <td class="lbl">পাঠদানের বিষয়</td><td class="val">${t.subject || 'N/A'}</td>
-              <td class="lbl">নির্ধারিত শ্রেণি</td><td class="val">${t.assignedClass || 'নেই'}${t.canEditAssignedClass ? ' (Edit Allowed)' : ''}</td>
-            </tr>
-            <tr>
-              <td class="lbl">যোগদানের তারিখ</td><td class="val">${fmtDate(t.joiningDate)}</td>
-              <td class="lbl">চাকরি ছাড়ার তারিখ</td><td class="val">${t.resignationDate ? fmtDate(t.resignationDate) : 'কর্মরত (Running)'}</td>
-            </tr>
-            <tr>
-              <td class="lbl">পোর্টাল রোল</td><td class="val">${t.role || 'Teacher'}</td>
-              <td class="lbl">মাসিক ছুটির কোটা</td><td class="val">${t.customLeaveQuota ?? 2} দিন</td>
-            </tr>
-            ${
-              history.length > 0
-                ? `<tr><td class="lbl">চাকরির মেয়াদকাল</td><td colspan="3" class="val">${history
-                    .map((h) => `${fmtDate(h.startDate)} → ${h.endDate ? fmtDate(h.endDate) : 'Present'}`)
-                    .join(' | ')}</td></tr>`
-                : ''
-            }
-          </table>
+          <section class="info-section">
+            <h3><span>01</span> চাকরি ও প্রাতিষ্ঠানিক তথ্য / Job & Institutional Information</h3>
+            <div class="data-grid">
+              <div><span>পদবি / Designation</span><strong>${t.designationBng || 'N/A'} / ${t.designation || 'N/A'}</strong></div>
+              <div><span>ক্যাটাগরি / Staff Category</span><strong>${t.staffCategory || 'N/A'}</strong></div>
+              <div><span>নিয়োগের ধরন / Employment</span><strong>${t.employmentType || 'N/A'}</strong></div>
+              <div><span>বিষয় / Subject</span><strong>${t.subject || 'N/A'}</strong></div>
+              <div><span>নির্ধারিত শ্রেণি / Class</span><strong>${t.assignedClass || 'নেই'}${t.canEditAssignedClass ? ' (Edit Allowed)' : ''}</strong></div>
+              <div><span>যোগদান / Resignation</span><strong>${fmtDate(t.joiningDate)} / ${t.resignationDate ? fmtDate(t.resignationDate) : 'চলমান'}</strong></div>
+              <div><span>ছুটির কোটা / Leave Quota</span><strong>${t.customLeaveQuota ?? 2} দিন</strong></div>
+              <div><span>চাকরির মেয়াদ / Service Period</span><strong>${employmentPeriod}</strong></div>
+            </div>
+          </section>
 
-          <!-- CONTACT & EMERGENCY -->
-          <div class="sec-title">২. যোগাযোগ ও জরুরি তথ্য (Contact & Emergency Information)</div>
-          <table class="info-table">
-            <tr>
-              <td class="lbl">মোবাইল নম্বর</td><td class="val mono bold">${t.phone || 'N/A'}</td>
-              <td class="lbl">ইমেইল ঠিকানা</td><td class="val">${t.email || 'N/A'}</td>
-            </tr>
-            <tr>
-              <td class="lbl">জরুরি ব্যক্তির নাম</td><td class="val">${t.emergencyContact?.contactName || 'N/A'} (${t.emergencyContact?.relationship || 'N/A'})</td>
-              <td class="lbl">জরুরি মোবাইল</td><td class="val mono bold">${t.emergencyContact?.phone || 'N/A'}</td>
-            </tr>
-          </table>
+          <section class="info-section">
+            <h3><span>02</span> যোগাযোগ ও জরুরি তথ্য / Contact & Emergency Information</h3>
+            <div class="data-grid">
+              <div><span>মোবাইল / Phone</span><strong>${t.phone || 'N/A'}</strong></div>
+              <div><span>ইমেইল / Email</span><strong>${t.email || 'N/A'}</strong></div>
+              <div><span>জরুরি ব্যক্তি / Emergency Person</span><strong>${t.emergencyContact?.contactName || 'N/A'} (${t.emergencyContact?.relationship || 'N/A'})</strong></div>
+              <div><span>জরুরি নম্বর / Emergency Phone</span><strong>${t.emergencyContact?.phone || 'N/A'}</strong></div>
+            </div>
+          </section>
 
-          <!-- ADDRESSES -->
-          <div class="sec-title">৩. ঠিকানা (Present & Permanent Address)</div>
-          <table class="info-table">
-            <tr>
-              <td class="lbl">বর্তমান ঠিকানা (বাংলা)</td><td colspan="3" class="val">${fmtAddressBn(t.presentAddress)}</td>
-            </tr>
-            <tr>
-              <td class="lbl">Present Address (En)</td><td colspan="3" class="val">${fmtAddressEn(t.presentAddress)}</td>
-            </tr>
-            <tr>
-              <td class="lbl">স্থায়ী ঠিকানা (বাংলা)</td><td colspan="3" class="val">${fmtAddressBn(t.permanentAddress)}</td>
-            </tr>
-            <tr>
-              <td class="lbl">Permanent Address (En)</td><td colspan="3" class="val">${fmtAddressEn(t.permanentAddress)}</td>
-            </tr>
-          </table>
+          <section class="info-section address-section">
+            <h3><span>03</span> ঠিকানা / Present & Permanent Address</h3>
+            <div class="address-grid">
+              <div><span>বর্তমান / Present</span><strong>${fmtAddressBn(t.presentAddress)}</strong><small>${fmtAddressEn(t.presentAddress)}</small></div>
+              <div><span>স্থায়ী / Permanent</span><strong>${fmtAddressBn(t.permanentAddress)}</strong><small>${fmtAddressEn(t.permanentAddress)}</small></div>
+            </div>
+          </section>
 
-          <!-- ACADEMIC QUALIFICATIONS -->
-          <div class="sec-title">৪. শিক্ষাগত যোগ্যতা (Academic Qualifications)</div>
-          <table class="info-table qual-table">
-            <thead>
-              <tr>
-                <th style="width:14%;">ডিগ্রি / স্তর</th>
-                <th style="width:20%;">পরীক্ষার নাম</th>
-                <th style="width:16%;">বিভাগ / বিষয়</th>
-                <th style="width:24%;">বোর্ড / বিশ্ববিদ্যালয়</th>
-                <th style="width:8%;">সন</th>
-                <th style="width:18%;">ফলাফল / রোল</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${
-                quals.length > 0
-                  ? quals
-                      .map((q) => {
-                        const res =
-                          ['GPA', 'CGPA'].includes(q.resultType) && q.gpaOrCgpa
-                            ? `${q.resultType}: ${q.gpaOrCgpa}/${q.scale || 5}`
-                            : q.resultGrade
-                            ? `${q.resultGrade} ${q.resultType}`
-                            : q.resultType || 'Passed';
-                        return `
-                        <tr>
-                          <td>${q.degreeLevel || ''}</td>
-                          <td>${q.examTitle || ''}</td>
-                          <td>${q.majorOrGroup || '—'}</td>
-                          <td>${q.boardOrUniversity || ''}</td>
-                          <td class="tc">${q.passingYear || ''}</td>
-                          <td>${res}${q.rollNumber ? `<br/>Roll: ${q.rollNumber}` : ''}</td>
-                        </tr>`;
-                      })
-                      .join('')
-                  : `<tr><td colspan="6" class="tc">কোনো শিক্ষাগত যোগ্যতা যুক্ত করা হয়নি</td></tr>`
-              }
-            </tbody>
-          </table>
+          <section class="info-section qualification-section">
+            <h3><span>04</span> শিক্ষাগত যোগ্যতা / Academic Qualifications</h3>
+            <table class="qualification-table">
+              <thead>
+                <tr><th>স্তর / Level</th><th>পরীক্ষা / Exam</th><th>বিষয় / Group</th><th>বোর্ড / University</th><th>সন / Year</th><th>ফলাফল / Result</th><th>রোল / Roll</th><th>রেজি / Reg.</th></tr>
+              </thead>
+              <tbody>
+                ${quals.length
+                  ? quals.map((q) => {
+                      const result = ['GPA', 'CGPA'].includes(q.resultType) && q.gpaOrCgpa != null
+                        ? `${q.resultType}: ${q.gpaOrCgpa}/${q.scale || 5}`
+                        : q.resultGrade ? `${q.resultGrade} ${q.resultType || ''}` : q.resultType || 'Passed';
+                      const level = [q.degreeLevel, q.courseDuration ? `${q.courseDuration} yr` : ''].filter(Boolean).join(' · ');
+                      return `<tr><td>${level}</td><td>${q.examTitle || ''}</td><td>${q.majorOrGroup || '-'}</td><td>${q.boardOrUniversity || ''}</td><td>${q.passingYear || ''}</td><td>${result}</td><td>${q.rollNumber || '-'}</td><td>${q.registrationNumber || '-'}</td></tr>`;
+                    }).join('')
+                  : '<tr><td colspan="8" class="empty">কোনো শিক্ষাগত যোগ্যতা যুক্ত করা হয়নি</td></tr>'}
+              </tbody>
+            </table>
+          </section>
 
-          <!-- SALARY & BANK DETAILS -->
-          <div class="sec-title">৫. বেতন ও ব্যাংক তথ্য (Payroll & Bank Details)</div>
-          <table class="info-table">
-            <tr>
-              <td class="lbl">মূল বেতন (Basic Salary)</td><td class="val bold mono">৳ ${Number(t.basicSalary || 0).toLocaleString('en-IN')} /-</td>
-              <td class="lbl">পেমেন্ট পদ্ধতি</td><td class="val">${t.paymentMethod || 'Cash'}</td>
-            </tr>
-            <tr>
-              <td class="lbl">ব্যাংকের নাম ও শাখা</td><td class="val">${b.bankName || 'N/A'}${b.branchName ? `, ${b.branchName}` : ''}</td>
-              <td class="lbl">অ্যাকাউন্ট হোল্ডার</td><td class="val">${b.accountHolderName || 'N/A'}</td>
-            </tr>
-            <tr>
-              <td class="lbl">অ্যাকাউন্ট নম্বর</td><td class="val mono">${b.accountNumber || 'N/A'}</td>
-              <td class="lbl">রাউটিং নম্বর</td><td class="val mono">${b.routingNumber || 'N/A'}</td>
-            </tr>
-          </table>
+          <section class="info-section payroll-section">
+            <h3><span>05</span> বেতন ও ব্যাংক তথ্য / Payroll & Bank Details</h3>
+            <div class="data-grid payroll-grid">
+              <div><span>মূল বেতন / Basic Salary</span><strong>৳ ${Number(t.basicSalary || 0).toLocaleString('en-IN')} /-</strong></div>
+              <div><span>পেমেন্ট পদ্ধতি / Payment</span><strong>${t.paymentMethod || 'Cash'}</strong></div>
+              <div><span>ব্যাংক / Bank</span><strong>${b.bankName || 'N/A'}${b.branchName ? `, ${b.branchName}` : ''}</strong></div>
+              <div><span>Account Holder</span><strong>${b.accountHolderName || 'N/A'}</strong></div>
+              <div><span>Account Number</span><strong>${b.accountNumber || 'N/A'}</strong></div>
+              <div><span>Routing Number</span><strong>${b.routingNumber || 'N/A'}</strong></div>
+            </div>
+          </section>
 
-          <!-- SIGNATURES FOOTER -->
-          <div class="footer">
-            <div class="sign">শিক্ষক / কর্মচারীর স্বাক্ষর<br/><span>Teacher / Staff Signature</span></div>
-            <div class="issued">Print Date: ${issuedOn}</div>
-            <div class="sign">সুপারিনটেনডেন্টের স্বাক্ষর ও সিল<br/><span>Superintendent Signature & Seal</span></div>
+          <div class="meta-footer">
+            <span>Created: ${fmtDate(t.createdAt)}</span>
+            <span>Updated: ${fmtDate(t.updatedAt)}</span>
           </div>
-        </div>
+
+          <footer class="signature-row">
+            <div><span></span><strong>শিক্ষক / কর্মচারী</strong><small>Teacher / Staff</small></div>
+            <div><span></span><strong>সুপারিনটেনডেন্ট</strong><small>Superintendent / Seal</small></div>
+          </footer>
+        </article>
       </div>`;
-    })
-    .join('');
+  }).join('');
 
   w.document.write(`
     <html>
@@ -699,39 +602,68 @@ export const printTeacherPdfInfo = (teachers = []) => {
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
         * { box-sizing: border-box; }
-        body { font-family: 'Hind Siliguri', Arial, sans-serif; color: #000; background: #fff; margin: 0; font-size: 11px; }
-        .page { page-break-after: always; }
-        .page:last-child { page-break-after: auto; }
+        body { font-family: 'Hind Siliguri', Arial, sans-serif; color: #000; background: #fff; margin: 0; font-size: 10px; }
+        .page { width: 192mm; height: 279mm; page-break-after: always; break-after: page; }
+        .page:last-child { page-break-after: auto; break-after: auto; }
         .sheet {
+          width: 192mm;
+          height: 279mm;
           border: 2px solid #000;
-          padding: 10px 12px;
-          min-height: 277mm;
+          padding: 8px 10px;
           display: flex;
           flex-direction: column;
         }
         .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px; }
-        .header h1 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: 0.8px; }
-        .header .bn-inst { margin: 1px 0 4px; font-size: 12.5px; font-weight: 600; }
-        .header .doc-title { display: inline-block; border: 1.5px solid #000; background: #eee; padding: 2px 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; }
-        .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #000; padding: 4px 2px; margin-bottom: 8px; font-size: 10.5px; }
-        .top-row { display: flex; gap: 10px; align-items: stretch; margin-bottom: 6px; }
-        .photo-box { width: 102px; flex-shrink: 0; border: 1px solid #000; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
-        .photo-box img { width: 92px; height: 108px; object-fit: cover; border: 1px solid #000; margin: 0 auto 4px; display: block; }
-        .photo-cap { font-weight: 700; font-size: 11px; border-top: 1px solid #000; padding-top: 2px; }
-        .photo-sub { font-size: 9.5px; font-weight: 600; }
-        .sec-title { background: #eee; border: 1px solid #000; border-bottom: none; padding: 3px 7px; font-weight: 700; font-size: 11px; margin-top: 7px; }
-        .info-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-        .info-table th, .info-table td { border: 1px solid #000; padding: 3px 6px; vertical-align: top; }
-        .info-table th { background: #f3f3f3; text-align: left; font-weight: 700; font-size: 10px; }
+        .header h1 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: .8px; }
+        .bn-inst { margin: 1px 0 4px; font-size: 12px; font-weight: 600; }
+        .doc-title { display: inline-block; border: 1.5px solid #000; background: #eee; padding: 2px 14px; font-size: 10px; font-weight: 700; letter-spacing: .5px; }
+        .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; border-bottom: 1px solid #000; padding: 4px 2px; margin-bottom: 7px; font-size: 9px; }
+        .top-row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 4px; }
+        .photo-box { width: 94px; flex-shrink: 0; border: 1px solid #000; padding: 3px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+        .photo-box img { width: 82px; height: 100px; object-fit: cover; object-position: center top; border: 1px solid #000; margin: 0 auto 3px; display: block; }
+        .photo-cap { font-weight: 700; font-size: 9px; border-top: 1px solid #000; padding-top: 2px; }
+        .photo-sub { font-size: 8px; font-weight: 600; }
+        .sec-title, .info-section h3 { background: #eee; border: 1px solid #000; border-bottom: none; padding: 3px 7px; font-weight: 700; font-size: 9.5px; margin: 5px 0 0; }
+        .info-section h3 { height: auto; display: block; }
+        .info-section h3 span { margin-right: 4px; }
+        .info-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9px; }
+        .info-table th, .info-table td { border: 1px solid #000; padding: 2.5px 4px; vertical-align: top; overflow-wrap: anywhere; }
+        .info-table th { background: #f3f3f3; text-align: left; font-weight: 700; font-size: 8.5px; }
         .lbl { width: 18%; font-weight: 700; background: #fafafa; }
         .val { width: 32%; }
         .bold { font-weight: 700; }
-        .mono { font-family: monospace; font-size: 10.5px; }
+        .mono { font-family: monospace; font-size: 8.5px; }
         .tc { text-align: center; }
-        .footer { margin-top: auto; padding-top: 32px; display: flex; justify-content: space-between; align-items: flex-end; }
-        .sign { border-top: 1.5px solid #000; width: 185px; text-align: center; padding-top: 3px; font-size: 10.5px; font-weight: 700; }
-        .sign span { font-size: 9px; font-weight: 400; }
-        .issued { font-size: 9.5px; color: #333; }
+        .identity-table { flex: 1; }
+        .identity-table .lbl { width: 17%; }
+        .identity-table .val { width: 33%; }
+        .data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-left: 1px solid #000; border-top: 1px solid #000; }
+        .data-grid div { min-height: 8mm; display: grid; grid-template-columns: 38% minmax(0, 1fr); align-items: center; padding: 2px 4px; border-right: 1px solid #000; border-bottom: 1px solid #000; overflow-wrap: anywhere; }
+        .data-grid span { font-weight: 700; background: #fafafa; }
+        .data-grid strong { font-weight: 400; line-height: 1.2; }
+        .address-grid { display: grid; grid-template-columns: 1fr 1fr; border-left: 1px solid #000; border-top: 1px solid #000; }
+        .address-grid div { min-height: 13mm; padding: 3px 5px; border-right: 1px solid #000; border-bottom: 1px solid #000; }
+        .address-grid span { display: block; font-weight: 700; margin-bottom: 2px; }
+        .address-grid strong { display: block; font-size: 8.5px; line-height: 1.2; }
+        .address-grid small { display: block; font-size: 8px; line-height: 1.2; margin-top: 2px; }
+        .qualification-table { width: 100%; border-collapse: collapse; border: 1px solid #000; table-layout: fixed; font-size: 7.5px; }
+        .qualification-table th { background: #f3f3f3; color: #000; border: 1px solid #000; padding: 2px; text-align: center; }
+        .qualification-table td { border: 1px solid #000; padding: 2px 3px; vertical-align: top; overflow-wrap: anywhere; }
+        .qualification-table th:nth-child(1) { width: 15%; }
+        .qualification-table th:nth-child(2) { width: 17%; }
+        .qualification-table th:nth-child(3) { width: 13%; }
+        .qualification-table th:nth-child(4) { width: 18%; }
+        .qualification-table th:nth-child(5) { width: 7%; }
+        .qualification-table th:nth-child(6) { width: 10%; }
+        .qualification-table th:nth-child(7) { width: 9%; }
+        .qualification-table th:nth-child(8) { width: 11%; }
+        .qualification-table tbody tr { page-break-inside: avoid; break-inside: avoid; }
+        .qualification-table .empty { text-align: center; }
+        .meta-footer { display: flex; justify-content: space-between; margin-top: 4px; color: #333; font-size: 8px; }
+        .footer { margin-top: auto; padding-top: 22px; display: flex; justify-content: space-between; align-items: flex-end; }
+        .sign { border-top: 1.5px solid #000; width: 165px; text-align: center; padding-top: 3px; font-size: 9px; font-weight: 700; }
+        .sign span { font-size: 8px; font-weight: 400; }
+        .issued { font-size: 8.5px; color: #333; }
       </style>
     </head>
     <body>
@@ -776,6 +708,12 @@ const formatIdCardBlood = (bg) => {
   if (clean.endsWith('+')) return `${clean} (Positive)`;
   if (clean.endsWith('-')) return `${clean} (Negative)`;
   return clean;
+};
+
+const formatIdCardBiometricId = (id) => {
+  const clean = String(id ?? '').trim();
+  if (!clean) return 'N/A';
+  return /^\d$/.test(clean) ? `0${clean}` : clean;
 };
 
 export const printTeacherIDCards = (teachersToPrint = []) => {
@@ -949,6 +887,9 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
           text-transform: uppercase;
           letter-spacing: -0.2px;
           line-height: 1.1;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .name-bn {
@@ -1082,8 +1023,8 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
         .i-lbl { font-size: 5.5px; color: var(--text-light); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;}
         .i-val { font-size: 10px; font-weight: 800; color: var(--primary); margin-bottom: 4px;}
         .status-badge {
-          background: #059669; color: var(--white); font-size: 5.5px; padding: 3px 8px; 
-          border-radius: 5px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;
+          background: #059669; color: var(--white); font-size: 4.5px; padding: 3px 8px;
+          border-radius: 5px; text-transform: uppercase; font-weight: 800; white-space: nowrap;
         }
 
         .terms-box { margin-bottom: auto; }
@@ -1244,7 +1185,7 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
               <div class="issue-info">
                 <div class="i-lbl">Date Of Join</div>
                 <div class="i-val">${joinFormat}</div>
-                <div class="status-badge">Active Staff</div>
+                <div class="status-badge">Biometric Device ID: ${formatIdCardBiometricId(t.biometricDeviceId)}</div>
               </div>
             </div>
             <div class="terms-box">
@@ -1273,6 +1214,21 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
       <script>
         window.onload = function() {
           setTimeout(function() {
+            document.querySelectorAll('.name-en').forEach(function(name) {
+              if (name.scrollWidth <= name.clientWidth) return;
+
+              var words = name.textContent.trim().split(/\\s+/);
+              if (words.length > 1) {
+                name.textContent = words.slice(1).join(' ');
+                var bengaliName = name.nextElementSibling;
+                if (bengaliName && bengaliName.classList.contains('name-bn')) {
+                  var bengaliWords = bengaliName.textContent.trim().split(/\\s+/);
+                  if (bengaliWords.length > 1) {
+                    bengaliName.textContent = bengaliWords.slice(1).join(' ');
+                  }
+                }
+              }
+            });
             document.getElementById('loading').style.display = 'none';
             window.print();
           }, 1000);

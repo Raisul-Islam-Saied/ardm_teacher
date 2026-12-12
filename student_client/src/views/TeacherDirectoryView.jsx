@@ -584,7 +584,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
     if (!list) return;
     setExportMenuOpen(false);
     downloadTeacherExcel(list);
-    showToast(`${list.length} জনের এক্সেল (.csv) ফাইল ডাউনলোড হয়েছে`, 'success');
+    showToast(`${list.length} জনের সাজানো Excel (.xlsx) ফাইল ডাউনলোড হয়েছে`, 'success');
   };
 
   const handleExportTableAction = () => {
@@ -785,7 +785,7 @@ const TeacherDirectoryView = ({ onSelectTeacher }) => {
                             <FileSpreadsheet size={16} />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-800">Excel Sheet (.csv)</p>
+                            <p className="text-xs font-black text-slate-800">Excel Register (.xlsx)</p>
                             <p className="text-[10px] font-semibold text-slate-400">
                               সম্পূর্ণ শিক্ষক তালিকা
                             </p>
