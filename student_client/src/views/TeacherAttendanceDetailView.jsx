@@ -110,23 +110,26 @@ const TeacherAttendanceDetailView = () => {
     setTeacherLoading(true);
     setTeacher(null);
     setTeacherError('');
-    Promise.all([authApi.me(), teacherPortalApi.getTeacherById(teacherId)])
-      .then(([viewer, teacherRecord]) => {
+    const loadTeacher = async () => {
+      try {
+        const viewer = await authApi.me();
         if (!active) return;
-        if (
-          viewer?.role === 'Teacher'
-          && String(viewer._id) !== String(teacherId)
-        ) {
-          throw new Error('শুধু নিজের হাজিরার তথ্য দেখা যাবে।');
+
+        if (viewer?.role === 'Teacher' && String(viewer._id) === String(teacherId)) {
+          setTeacher(viewer);
+          return;
         }
-        setTeacher(teacherRecord);
-      })
-      .catch((error) => {
+
+        const teacherRecord = await teacherPortalApi.getTeacherById(teacherId);
+        if (active) setTeacher(teacherRecord);
+      } catch (error) {
         if (active) setTeacherError(getRequestError(error));
-      })
-      .finally(() => {
+      } finally {
         if (active) setTeacherLoading(false);
-      });
+      }
+    };
+
+    loadTeacher();
 
     return () => { active = false; };
   }, [teacherId]);

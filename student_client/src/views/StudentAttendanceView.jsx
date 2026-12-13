@@ -96,6 +96,8 @@ const AttendanceRing = ({ percentage = 0 }) => {
 const StudentAttendanceView = ({ currentUser, onBack, showToast }) => {
   const navigate = useNavigate();
   const isAdmin = ['Admin', 'SuperAdmin'].includes(currentUser?.role);
+  const isTeacher = currentUser?.erpRole === 'Teacher' || currentUser?.role === 'Teacher';
+  const canViewAllClasses = isAdmin || isTeacher;
   const assignedClass = currentUser?.assignedClass || currentUser?.classBn || '';
   const canWrite = isAdmin || Boolean(currentUser?.canEditAssignedClass);
 
@@ -320,7 +322,7 @@ const StudentAttendanceView = ({ currentUser, onBack, showToast }) => {
                 </span>
               </div>
               <p className="text-[11px] font-semibold text-slate-400 truncate hidden sm:block">
-                {isAdmin ? 'সকল শ্রেণির লাইভ বায়োমেট্রিক হাজিরা, বাল্ক এন্ট্রি ও রিপোর্ট' : `নির্ধারিত শ্রেণি: ${assignedClass}`}
+                {canViewAllClasses ? 'সকল শ্রেণির লাইভ হাজিরা ও রিপোর্ট' : `নির্ধারিত শ্রেণি: ${assignedClass}`}
               </p>
             </div>
           </div>
@@ -457,7 +459,7 @@ const StudentAttendanceView = ({ currentUser, onBack, showToast }) => {
                   <span className="text-xs font-black text-slate-700 flex items-center gap-1.5">
                     <Users size={15} className="text-[#060D1F]" /> শ্রেণিভিত্তিক উপস্থিতির চিত্র
                   </span>
-                  {isAdmin && classFilter !== 'All' && (
+                  {canViewAllClasses && classFilter !== 'All' && (
                     <button
                       type="button"
                       onClick={() => setClassFilter('All')}
@@ -475,7 +477,7 @@ const StudentAttendanceView = ({ currentUser, onBack, showToast }) => {
                       <button
                         key={cls.classBn}
                         type="button"
-                        onClick={() => isAdmin && setClassFilter(selected ? 'All' : cls.classBn)}
+                        onClick={() => canViewAllClasses && setClassFilter(selected ? 'All' : cls.classBn)}
                         className={`p-3.5 rounded-2xl border text-left transition-all ${
                           selected
                             ? 'bg-[#060D1F] text-white border-[#D4A843]/60 shadow-md'
@@ -606,7 +608,7 @@ const StudentAttendanceView = ({ currentUser, onBack, showToast }) => {
                         </a>
                       )}
 
-                      {canWrite && !dailyData?.isHoliday && (
+                      {canWrite && (isAdmin || row.classBn === assignedClass) && !dailyData?.isHoliday && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -714,18 +716,29 @@ const StudentAttendanceView = ({ currentUser, onBack, showToast }) => {
 
         {/* ==================== TAB 3: MONTHLY REGISTER ==================== */}
         {activeTab === 'monthly' && (
-          <MonthlyRegisterTab isAdmin={isAdmin} defaultClass={assignedClass} showToast={showToast} />
+          <MonthlyRegisterTab
+            isAdmin={isAdmin}
+            canViewAllClasses={canViewAllClasses}
+            defaultClass={assignedClass}
+            showToast={showToast}
+          />
         )}
 
         {/* ==================== TAB 4: RANGE REPORT & AWARDS ==================== */}
         {activeTab === 'report' && (
-          <RangeReportAwardsTab isAdmin={isAdmin} defaultClass={assignedClass} showToast={showToast} />
+          <RangeReportAwardsTab
+            isAdmin={isAdmin}
+            canViewAllClasses={canViewAllClasses}
+            defaultClass={assignedClass}
+            showToast={showToast}
+          />
         )}
 
         {/* ==================== TAB 5: ENTERPRISE A4 PRINT STUDIO ==================== */}
         {activeTab === 'print' && (
           <AttendancePrintStudio
             isAdmin={isAdmin}
+            canViewAllClasses={canViewAllClasses}
             defaultClass={assignedClass}
             showToast={showToast}
           />
