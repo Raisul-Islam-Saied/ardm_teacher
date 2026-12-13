@@ -43,8 +43,8 @@ app.use(cors({
 }));
 
 const apiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 300,
+    windowMs: 150 * 60 * 1000,
+    max: 3000,
     message: {
         success: false,
         statusCode: 429,

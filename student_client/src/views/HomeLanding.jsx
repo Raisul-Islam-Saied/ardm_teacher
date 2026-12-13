@@ -229,6 +229,12 @@ export default function HomeLanding() {
 
     const name = getName(currentUser);
     const initials = getInitials(name);
+    const profileImageUrl = currentUser?.photoUrl
+        || currentUser?.profilePicture?.url
+        || (typeof currentUser?.profilePicture === 'string' ? currentUser.profilePicture : '')
+        || currentUser?.imageUrl
+        || currentUser?.ImageURL
+        || '';
 
     const actions = isAdmin
         ? [
@@ -415,6 +421,7 @@ export default function HomeLanding() {
                     display: grid;
                     place-items: center;
                     border-radius: 9px;
+                    overflow: hidden;
                     background: var(--sd-navy);
                     color: white;
                     font-family: 'Manrope', sans-serif;
@@ -997,7 +1004,11 @@ export default function HomeLanding() {
                             <Bell size={16} />
                         </button>
                         <button className="sd-profile-trigger" type="button" onClick={() => setProfileOpen((open) => !open)}>
-                            <span className="sd-avatar">{initials}</span>
+                            <span className="sd-avatar">
+                                {profileImageUrl
+                                    ? <img src={profileImageUrl} alt={name} className="w-full h-full object-cover" />
+                                    : initials}
+                            </span>
                             <span className="sd-profile-copy">
                                 <strong>{name}</strong>
                                 <span>{currentUser?.role || 'ব্যবহারকারী'}</span>

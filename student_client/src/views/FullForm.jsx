@@ -227,7 +227,53 @@ const STEPS_META = [
   { id: 5, title: 'ফি ও ভাই-বোন', sub: 'Fee & Sibling', icon: CreditCard },
   { id: 6, title: 'ছবি ও চূড়ান্ত যাচাই', sub: 'Photo & Review', icon: Camera }
 ];
+
 const TOTAL_STEPS = STEPS_META.length;
+
+let qrScanAudioContext = null;
+
+const unlockQrScanAudio = () => {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!qrScanAudioContext || qrScanAudioContext.state === 'closed') {
+      qrScanAudioContext = new AudioContextClass();
+    }
+    if (qrScanAudioContext.state === 'suspended') {
+      qrScanAudioContext.resume().catch(() => {});
+    }
+  } catch {}
+};
+
+const playQrScanSuccessSound = () => {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!qrScanAudioContext || qrScanAudioContext.state === 'closed') {
+      qrScanAudioContext = new AudioContextClass();
+    }
+    const audioContext = qrScanAudioContext;
+    if (audioContext.state === 'suspended') {
+      audioContext.resume().catch(() => {});
+    }
+
+    const now = audioContext.currentTime;
+    const gain = audioContext.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(1, now + 0.01);
+    gain.gain.setValueAtTime(1, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    gain.connect(audioContext.destination);
+
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = 'square';
+    oscillator.frequency.setValueAtTime(1000, now);
+    oscillator.connect(gain);
+    oscillator.start(now);
+    oscillator.stop(now + 0.3);
+  } catch {}
+};
 
 // ==============================================
 // LIVE QR CODE SCANNER MODAL (Zero-Dependency Safe)
@@ -286,6 +332,7 @@ const QrScannerModal = ({ isOpen, onClose, onDetected }) => {
                   const code = extractStudentCode(barcodes[0].rawValue);
                   if (code) {
                     active = false;
+                    playQrScanSuccessSound();
                     onDetected(code);
                     return;
                   }
@@ -337,6 +384,7 @@ const QrScannerModal = ({ isOpen, onClose, onDetected }) => {
                       const code = extractStudentCode(decoded.data);
                       if (code) {
                         active = false;
+                        playQrScanSuccessSound();
                         onDetected(code);
                         return;
                       }
@@ -2060,6 +2108,7 @@ const FullForm = ({ initialData, currentUser, portalSettings, onSave, onCancel, 
                     <button
                       type="button"
                       onClick={() => {
+                        unlockQrScanAudio();
                         window.history.pushState({ page: 'qrScan' }, '');
                         setIsQrOpen(true);
                       }}

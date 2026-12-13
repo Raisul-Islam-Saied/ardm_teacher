@@ -86,7 +86,10 @@ const Index = () => {
   } = useStudentController();
 
   const canAddStudent = canCreateStudent(currentUser, null, portalSettings);
-  const canAccessAttendance = ['Admin', 'SuperAdmin'].includes(currentUser?.role) || Boolean(currentUser?.assignedClass || currentUser?.classBn);
+  const canAccessAttendance = ['Admin', 'SuperAdmin'].includes(currentUser?.role)
+    || currentUser?.erpRole === 'Teacher'
+    || currentUser?.role === 'Teacher'
+    || Boolean(currentUser?.assignedClass || currentUser?.classBn);
   const canAccessFormRoute = isEdit
     ? (!detailData || canEditStudent(currentUser, detailData, portalSettings))
     : canAddStudent;
@@ -200,6 +203,12 @@ const Index = () => {
   }
 
   const teacherName = currentUser?.nameBn || currentUser?.fullNameBng || currentUser?.name || 'শিক্ষক';
+  const profileImageUrl = currentUser?.photoUrl
+    || currentUser?.profilePicture?.url
+    || (typeof currentUser?.profilePicture === 'string' ? currentUser.profilePicture : '')
+    || currentUser?.imageUrl
+    || currentUser?.ImageURL
+    || '';
 
   return (
     <div className="bg-[#F0F4FF] min-h-screen font-bangla text-slate-800 pb-24 lg:pb-12">
@@ -480,8 +489,8 @@ const Index = () => {
                   className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-2xl bg-[#060D1F] hover:bg-slate-800 border border-[#D4A843]/40 text-white shadow-sm active:scale-95 transition"
                 >
                   <div className="w-7 h-7 lg:w-8 lg:h-8 rounded-xl overflow-hidden bg-white/10 border border-[#D4A843] text-[#F7E09A] flex items-center justify-center shrink-0">
-                    {currentUser?.photoUrl ? (
-                      <img src={currentUser.photoUrl} alt="Profile" className="w-full h-full object-cover" />
+                    {profileImageUrl ? (
+                      <img src={profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
                     ) : (
                       <User size={15} />
                     )}

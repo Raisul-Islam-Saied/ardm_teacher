@@ -39,11 +39,11 @@ const getDhakaToday = () => {
 /* ============================================================================
    1. MONTHLY REGISTER TAB (31-DAY MATRIX)
 ============================================================================ */
-export const MonthlyRegisterTab = ({ isAdmin, defaultClass, showToast }) => {
+export const MonthlyRegisterTab = ({ isAdmin, canViewAllClasses, defaultClass, showToast }) => {
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth() + 1);
   const [year, setYear] = useState(today.getFullYear());
-  const [classBn, setClassBn] = useState(isAdmin ? 'All' : defaultClass);
+  const [classBn, setClassBn] = useState(isAdmin || !defaultClass ? 'All' : defaultClass);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
@@ -140,7 +140,7 @@ export const MonthlyRegisterTab = ({ isAdmin, defaultClass, showToast }) => {
             ))}
           </select>
 
-          {isAdmin && (
+          {canViewAllClasses && (
             <select
               value={classBn}
               onChange={(e) => setClassBn(e.target.value)}
@@ -261,13 +261,13 @@ export const MonthlyRegisterTab = ({ isAdmin, defaultClass, showToast }) => {
 /* ============================================================================
    2. RANGE REPORT & BEST ATTENDANCE AWARDS TAB
 ============================================================================ */
-export const RangeReportAwardsTab = ({ isAdmin, defaultClass, showToast }) => {
+export const RangeReportAwardsTab = ({ isAdmin, canViewAllClasses, defaultClass, showToast }) => {
   const todayStr = getDhakaToday();
   const monthStartStr = `${todayStr.slice(0, 7)}-01`;
 
   const [startDate, setStartDate] = useState(monthStartStr);
   const [endDate, setEndDate] = useState(todayStr);
-  const [classBn, setClassBn] = useState(isAdmin ? 'All' : defaultClass);
+  const [classBn, setClassBn] = useState(isAdmin || !defaultClass ? 'All' : defaultClass);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState(null);
 
@@ -317,7 +317,7 @@ export const RangeReportAwardsTab = ({ isAdmin, defaultClass, showToast }) => {
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-black outline-none focus:border-[#060D1F]"
             />
           </div>
-          {isAdmin && (
+          {canViewAllClasses && (
             <div>
               <label className="block text-[10px] font-black text-slate-500 mb-1">শ্রেণি</label>
               <select

@@ -111,7 +111,7 @@ const REPORT_MODES = [
   }
 ];
 
-const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
+const AttendancePrintStudio = ({ isAdmin, canViewAllClasses, defaultClass, showToast }) => {
   const todayStr = getDhakaToday();
   const nowYear = Number(todayStr.slice(0, 4));
   const nowMonth = Number(todayStr.slice(5, 7));
@@ -120,7 +120,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
   const [reportMode, setReportMode] = useState('MONTHLY_REGISTER');
 
   // Class Scope State ('all' | 'single' | 'range')
-  const [classScope, setClassScope] = useState(isAdmin ? 'all' : 'single');
+  const [classScope, setClassScope] = useState(isAdmin || !defaultClass ? 'all' : 'single');
   const [selectedClass, setSelectedClass] = useState(isAdmin ? (ALL_CLASSES[0] || '') : defaultClass);
   const [rangeFromClass, setRangeFromClass] = useState(ALL_CLASSES[0] || '');
   const [rangeToClass, setRangeToClass] = useState(ALL_CLASSES[ALL_CLASSES.length - 1] || '');
@@ -140,7 +140,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
   // Individual Student Picker State
   const [allStudents, setAllStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
-  const [studentClassFilter, setStudentClassFilter] = useState(isAdmin ? 'All' : defaultClass);
+  const [studentClassFilter, setStudentClassFilter] = useState(isAdmin || !defaultClass ? 'All' : defaultClass);
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
 
@@ -161,7 +161,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
     let active = true;
     setStudentsLoading(true);
     const params = { status: 'Active' };
-    if (!isAdmin && defaultClass) params.classBn = defaultClass;
+    if (!canViewAllClasses && defaultClass) params.classBn = defaultClass;
     studentApi
       .list(params)
       .then((list) => {
@@ -183,7 +183,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
     return () => {
       active = false;
     };
-  }, [reportMode, isAdmin, defaultClass]);
+  }, [reportMode, canViewAllClasses, defaultClass]);
 
   const filteredStudentPickerList = useMemo(() => {
     let list = allStudents;
@@ -205,7 +205,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
   }, [allStudents, studentClassFilter, studentSearch]);
 
   const resolvedClassList = useMemo(() => {
-    if (!isAdmin) return defaultClass ? [defaultClass] : [];
+    if (!canViewAllClasses) return defaultClass ? [defaultClass] : [];
     if (classScope === 'all') return ALL_CLASSES;
     if (classScope === 'single') return selectedClass ? [selectedClass] : [];
     const idxA = ALL_CLASSES.indexOf(rangeFromClass);
@@ -214,18 +214,18 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
     const start = Math.min(idxA, idxB);
     const end = Math.max(idxA, idxB);
     return ALL_CLASSES.slice(start, end + 1);
-  }, [isAdmin, defaultClass, classScope, selectedClass, rangeFromClass, rangeToClass]);
+  }, [canViewAllClasses, defaultClass, classScope, selectedClass, rangeFromClass, rangeToClass]);
 
   const resolvedScopeLabel = useMemo(() => {
-    if (!isAdmin) return getClassEnName(defaultClass);
+    if (!canViewAllClasses) return getClassEnName(defaultClass);
     if (classScope === 'all') return 'Whole Madrasah (Play - Class 10)';
     if (classScope === 'single') return getClassEnName(selectedClass);
     if (resolvedClassList.length === 1) return getClassEnName(resolvedClassList[0]);
     return `${getClassEnName(resolvedClassList[0])} to ${getClassEnName(resolvedClassList[resolvedClassList.length - 1])} (${resolvedClassList.length} Classes)`;
-  }, [isAdmin, defaultClass, classScope, selectedClass, resolvedClassList]);
+  }, [canViewAllClasses, defaultClass, classScope, selectedClass, resolvedClassList]);
 
   const buildClassQueryParam = () => {
-    if (!isAdmin && defaultClass) return { classBn: defaultClass };
+    if (!canViewAllClasses && defaultClass) return { classBn: defaultClass };
     if (classScope === 'all') return {};
     if (classScope === 'single') return { classBn: selectedClass };
     return { classBns: resolvedClassList.join(',') };
@@ -276,7 +276,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
 
         // 3. FULL YEAR — SINGLE CLASS
         else if (reportMode === 'YEARLY_CLASS') {
-          const targetClass = isAdmin ? selectedClass : defaultClass;
+          const targetClass = canViewAllClasses ? selectedClass : defaultClass;
           if (!targetClass) return;
           const monthlyDatasets = await fetchFullYearMonthlyDatasets({
             year,
@@ -501,7 +501,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
                   <Layers size={14} className="text-[#060D1F]" /> শ্রেণির আওতা (Class Scope)
                 </label>
 
-                {isAdmin ? (
+                {canViewAllClasses ? (
                   <>
                     <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
                       {[
@@ -587,8 +587,8 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
                   <div>
                     <label className="block text-[10px] font-black text-slate-500 mb-1">শ্রেণি</label>
                     <select
-                      value={isAdmin ? selectedClass : defaultClass}
-                      disabled={!isAdmin}
+                      value={canViewAllClasses ? selectedClass : defaultClass}
+                      disabled={!canViewAllClasses}
                       onChange={(e) => setSelectedClass(e.target.value)}
                       className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-black outline-none disabled:opacity-70"
                     >
@@ -700,7 +700,7 @@ const AttendancePrintStudio = ({ isAdmin, defaultClass, showToast }) => {
                 {/* Student Filter + List */}
                 <div className="space-y-2">
                   <div className="flex gap-2">
-                    {isAdmin && (
+                    {canViewAllClasses && (
                       <select
                         value={studentClassFilter}
                         onChange={(e) => setStudentClassFilter(e.target.value)}

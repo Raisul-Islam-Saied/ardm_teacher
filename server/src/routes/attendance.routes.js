@@ -67,10 +67,10 @@ router.post('/student-punch', studentPunchAuth, recordStudentPunch);
 router.get('/students/public/:studentCode', getPublicStudentAttendance);
 
 router.use(protect);
-router.get('/daily', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getDailyAttendance);
+router.get('/daily', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER), getDailyAttendance);
 router.get('/bulk', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getBulkAttendanceForDate);
 router.put('/bulk', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), saveBulkAttendanceForDate);
-router.get('/my-summary', getTeacherMonthlySummary);
+router.get('/my-summary', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TEACHER), getTeacherMonthlySummary);
 
 router.get(
     '/students/daily',

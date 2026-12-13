@@ -14,7 +14,7 @@ const {
     runDailyEndOfDayAudit,
     evaluatePunchStatus
 } = require('../services/attendance.service');
-const { ATTENDANCE_STATUS, ATTENDANCE_RULES } = require('../constants/system.constants');
+const { ATTENDANCE_STATUS, ATTENDANCE_RULES, ROLES } = require('../constants/system.constants');
 const {
     calculateTeacherMonthlyPayroll,
     isPayrollEditable
@@ -832,13 +832,18 @@ const saveBulkAttendanceForDate = asyncHandler(async (req, res) => {
 
 // ৮. শিক্ষকের মাসিক সামারি (কোটা বনাম সরাসরি Absent পেনাল্টি আলাদা হিসাবসহ)
 const getTeacherMonthlySummary = asyncHandler(async (req, res) => {
-    const targetTeacherId = (req.user.role === 'Teacher') ? req.user._id : (req.query.teacherId || req.user._id);
+    const targetTeacherId = req.query.teacherId || req.user._id;
+    const isAdmin = [ROLES.SUPER_ADMIN, ROLES.ADMIN].includes(req.user.role);
+    const canViewCompensation = isAdmin || String(targetTeacherId) === String(req.user._id);
     const now = moment.tz('Asia/Dhaka');
     const month = parseInt(req.query.month, 10) || (now.month() + 1);
     const year = parseInt(req.query.year, 10) || now.year();
 
     const teacher = await Teacher.findById(targetTeacherId).lean();
     if (!teacher) throw new ApiError(404, 'শিক্ষকের তথ্য পাওয়া যায়নি!');
+    if (!isAdmin && (teacher.isActive === false || teacher.registrationStatus !== 'Approved')) {
+        throw new ApiError(404, 'শিক্ষকের তথ্য পাওয়া যায়নি!');
+    }
 
     const startDate = moment.tz(`${year}-${String(month).padStart(2, '0')}-01`, 'Asia/Dhaka').startOf('month').format('YYYY-MM-DD');
     const endDate = moment.tz(`${year}-${String(month).padStart(2, '0')}-01`, 'Asia/Dhaka').endOf('month').format('YYYY-MM-DD');
@@ -898,7 +903,12 @@ const getTeacherMonthlySummary = asyncHandler(async (req, res) => {
 
     return res.status(200).json(
         new ApiResponse(200, 'মাসিক উপস্থিতির বিস্তারিত সামারি', {
-            teacherInfo: { _id: teacher._id, teacherCode: teacher.teacherCode, fullNameBng: teacher.fullNameBng, basicSalary: teacher.basicSalary },
+            teacherInfo: {
+                _id: teacher._id,
+                teacherCode: teacher.teacherCode,
+                fullNameBng: teacher.fullNameBng,
+                ...(canViewCompensation ? { basicSalary: teacher.basicSalary } : {})
+            },
             period: { month, year, startDate, endDate },
             summary: {
                 totalPresent,
@@ -914,9 +924,9 @@ const getTeacherMonthlySummary = asyncHandler(async (req, res) => {
                 excessQuotaDays,
                 directAbsentPenaltyDays,
                 daysInThisMonth,
-                perDaySalary,
+                ...(canViewCompensation ? { perDaySalary } : {}),
                 totalDaysForSalaryCut: totalSalaryCutDays,
-                estimatedSalaryDeduction
+                ...(canViewCompensation ? { estimatedSalaryDeduction } : {})
             },
             dailyLogs: logs
         })

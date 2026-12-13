@@ -111,7 +111,7 @@ const AttendanceRing = ({ percentage = 0 }) => {
 };
 
 /* ================= MONTHLY TEACHER SUMMARY TAB ================= */
-const TeacherMonthlyTab = ({ showToast }) => {
+const TeacherMonthlyTab = ({ showToast, canViewCompensation }) => {
   const todayStr = getDhakaToday();
   const [month, setMonth] = useState(Number(todayStr.slice(5, 7)));
   const [year, setYear] = useState(Number(todayStr.slice(0, 4)));
@@ -209,7 +209,7 @@ const TeacherMonthlyTab = ({ showToast }) => {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className={`grid grid-cols-2 ${canViewCompensation ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-3.5`}>
         <div className="bg-white rounded-2xl p-4 border border-emerald-200/80 shadow-sm">
           <p className="text-[11px] font-bold text-slate-500">মোট উপস্থিত</p>
           <p className="text-2xl font-black text-emerald-700 mt-1">{s.totalPresent ?? 0} দিন</p>
@@ -226,13 +226,15 @@ const TeacherMonthlyTab = ({ showToast }) => {
             {s.totalQuotaUsed ?? 0} <span className="text-xs text-slate-400">/ বাকি {s.quotaRemaining ?? 0}</span>
           </p>
         </div>
-        <div className="bg-[#060D1F] rounded-2xl p-4 border border-[#D4A843]/40 shadow-sm text-white">
-          <p className="text-[11px] font-bold text-slate-300">আনুমানিক কর্তন</p>
-          <p className="text-2xl font-black text-[#F7E09A] mt-1">
-            ৳{Number(s.estimatedSalaryDeduction || 0).toLocaleString('en-US')}
-          </p>
-          <p className="text-[10px] text-slate-400 mt-0.5">কর্তনযোগ্য দিন: {s.totalDaysForSalaryCut ?? 0}</p>
-        </div>
+        {canViewCompensation && (
+          <div className="bg-[#060D1F] rounded-2xl p-4 border border-[#D4A843]/40 shadow-sm text-white">
+            <p className="text-[11px] font-bold text-slate-300">আনুমানিক কর্তন</p>
+            <p className="text-2xl font-black text-[#F7E09A] mt-1">
+              ৳{Number(s.estimatedSalaryDeduction || 0).toLocaleString('en-US')}
+            </p>
+            <p className="text-[10px] text-slate-400 mt-0.5">কর্তনযোগ্য দিন: {s.totalDaysForSalaryCut ?? 0}</p>
+          </div>
+        )}
       </div>
 
       <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-sm overflow-hidden">
@@ -1117,10 +1119,10 @@ const TeacherAttendanceView = ({ currentUser, onBack, showToast }) => {
         )}
 
         {/* ==================== TAB 3: MONTHLY TEACHER SUMMARY ==================== */}
-        {activeTab === 'monthly' && <TeacherMonthlyTab showToast={showToast} />}
+        {activeTab === 'monthly' && <TeacherMonthlyTab showToast={showToast} canViewCompensation={isAdmin} />}
 
         {/* ==================== TAB 4: ENTERPRISE A4 PRINT STUDIO ==================== */}
-        {activeTab === 'print' && <TeacherAttendancePrintStudio showToast={showToast} />}
+        {activeTab === 'print' && <TeacherAttendancePrintStudio showToast={showToast} canViewCompensation={isAdmin} />}
 
         {/* ==================== TAB 4: USB & OPERATIONS ==================== */}
         {activeTab === 'tools' && isAdmin && (

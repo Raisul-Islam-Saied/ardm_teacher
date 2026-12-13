@@ -497,7 +497,7 @@ const buildTeacherMonthlyMatrixHtml = (teachers, summaries, month, year, showSig
   );
 };
 
-const buildSingleTeacherTranscriptHtml = (teacher, summaryData, month, year, showSignatures) => {
+const buildSingleTeacherTranscriptHtml = (teacher, summaryData, month, year, showSignatures, canViewCompensation) => {
   const refCode = getDocumentRef('T-IND');
   const monthName = MONTHS_EN[(Number(month) || 1) - 1] || `Month ${month}`;
   const s = summaryData?.summary || {};
@@ -537,7 +537,7 @@ const buildSingleTeacherTranscriptHtml = (teacher, summaryData, month, year, sho
         <span class="meta-item"><span class="meta-label">Leave:</span> <span class="meta-val" style="color:#1d4ed8;">${s.totalLeaveCount ?? 0}</span></span>
         <span class="meta-item"><span class="meta-label">Absent:</span> <span class="meta-val" style="color:#dc2626;">${s.totalUnexcusedAbsentCount ?? 0}</span></span>
         <span class="meta-item"><span class="meta-label">Quota Used:</span> <span class="meta-val">${s.totalQuotaUsed ?? 0} / ${s.monthlyAllowedQuota ?? 2}</span></span>
-        <span class="meta-item"><span class="meta-label">Est. Deduction:</span> <span class="meta-val">BDT ${s.estimatedSalaryDeduction ?? 0}</span></span>
+        ${canViewCompensation ? `<span class="meta-item"><span class="meta-label">Est. Deduction:</span> <span class="meta-val">BDT ${s.estimatedSalaryDeduction ?? 0}</span></span>` : ''}
       </div>
       <table class="att-table">
         <thead>
@@ -557,7 +557,7 @@ const buildSingleTeacherTranscriptHtml = (teacher, summaryData, month, year, sho
   );
 };
 
-const buildTeacherSummaryHtml = (teachers, summaries, month, year, showSignatures) => {
+const buildTeacherSummaryHtml = (teachers, summaries, month, year, showSignatures, canViewCompensation) => {
   const refCode = getDocumentRef('T-SUM');
   const monthName = MONTHS_EN[(Number(month) || 1) - 1] || `Month ${month}`;
 
@@ -575,7 +575,7 @@ const buildTeacherSummaryHtml = (teachers, summaries, month, year, showSignature
           <td style="font-weight:900;color:#1d4ed8;">${s.totalLeaveCount ?? 0}</td>
           <td style="font-weight:900;color:#dc2626;">${s.totalUnexcusedAbsentCount ?? 0}</td>
           <td>${s.totalQuotaUsed ?? 0} / ${s.monthlyAllowedQuota ?? 2}</td>
-          <td style="font-weight:900;">${s.totalDaysForSalaryCut ?? 0}d (BDT ${s.estimatedSalaryDeduction ?? 0})</td>
+          ${canViewCompensation ? `<td style="font-weight:900;">${s.totalDaysForSalaryCut ?? 0}d (BDT ${s.estimatedSalaryDeduction ?? 0})</td>` : ''}
         </tr>
       `;
     })
@@ -584,7 +584,7 @@ const buildTeacherSummaryHtml = (teachers, summaries, month, year, showSignature
   return wrapDoc(
     `Teacher Summary Report - ${monthName} ${year}`,
     `<div class="print-page"><div class="page-content">
-      ${headerHtml('Teacher Monthly Attendance & Deduction Summary', `${monthName} ${year}`, refCode)}
+      ${headerHtml(canViewCompensation ? 'Teacher Monthly Attendance & Deduction Summary' : 'Teacher Monthly Attendance Summary', `${monthName} ${year}`, refCode)}
       <div class="meta-bar">
         <span class="meta-item"><span class="meta-label">Period:</span> <span class="meta-val">${escapeHtml(monthName)} ${escapeHtml(year)}</span></span>
         <span class="meta-item"><span class="meta-label">Total Teachers:</span> <span class="meta-val">${teachers.length}</span></span>
@@ -601,7 +601,7 @@ const buildTeacherSummaryHtml = (teachers, summaries, month, year, showSignature
             <th style="width:42px;">LV</th>
             <th style="width:42px;">A</th>
             <th style="width:74px;">Quota</th>
-            <th style="width:105px;">Salary Cut</th>
+            ${canViewCompensation ? '<th style="width:105px;">Salary Cut</th>' : ''}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -618,7 +618,7 @@ const REPORT_MODES = [
   { id: 'SUMMARY_REPORT', label: 'সামারি রিপোর্ট', enSub: 'Quota & Deduction Summary', icon: BarChart3 }
 ];
 
-const TeacherAttendancePrintStudio = ({ showToast }) => {
+const TeacherAttendancePrintStudio = ({ showToast, canViewCompensation = false }) => {
   const todayStr = getDhakaToday();
   const nowYear = Number(todayStr.slice(0, 4));
   const nowMonth = Number(todayStr.slice(5, 7));
@@ -701,7 +701,7 @@ const TeacherAttendancePrintStudio = ({ showToast }) => {
             year
           });
           if (cancelled()) return;
-          html = buildSingleTeacherTranscriptHtml(selectedTeacher, summaryData, month, year, showSignatures);
+          html = buildSingleTeacherTranscriptHtml(selectedTeacher, summaryData, month, year, showSignatures, canViewCompensation);
           title = `Teacher Sheet | ${selectedTeacher.fullNameEng || selectedTeacher.fullNameBng} (${MONTHS_SHORT_EN[month - 1]} ${year})`;
         } else {
           const list = teachers.length > 0 ? teachers : await teacherPortalApi.listTeachers();
@@ -725,7 +725,7 @@ const TeacherAttendancePrintStudio = ({ showToast }) => {
             html = buildTeacherMonthlyMatrixHtml(list || [], summaryMap, month, year, showSignatures);
             title = `Teacher Monthly Matrix | ${MONTHS_SHORT_EN[month - 1]} ${year}`;
           } else {
-            html = buildTeacherSummaryHtml(list || [], summaryMap, month, year, showSignatures);
+            html = buildTeacherSummaryHtml(list || [], summaryMap, month, year, showSignatures, canViewCompensation);
             title = `Teacher Summary | ${MONTHS_SHORT_EN[month - 1]} ${year}`;
           }
         }
@@ -746,7 +746,7 @@ const TeacherAttendancePrintStudio = ({ showToast }) => {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [reportMode, singleDate, month, year, selectedTeacher, teachers, showSignatures, refreshTick, showToast]);
+  }, [reportMode, singleDate, month, year, selectedTeacher, teachers, showSignatures, refreshTick, showToast, canViewCompensation]);
 
   return (
     <div className="space-y-5">
