@@ -10,6 +10,7 @@ import { CONFIG, DEFAULT_IMAGE } from '../config/systemConfig';
 import { canDeleteStudent, canEditStudent, formatBloodGroup } from '../models/studentModel';
 import { studentAttendanceApi } from '../services/studentApiService';
 import { CLASS_PALETTE } from './UIComponents';
+import IdCardDesignModal from './IdCardDesignModal';
 
 // ================================================================
 // PREMIUM DETAIL VIEW — Desktop (2-Col Sticky Dashboard) + Mobile
@@ -21,6 +22,7 @@ const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelet
   const canDelete = canDeleteStudent(currentUser, data, portalSettings);
   const [mounted, setMounted] = useState(false);
   const [activeSection, setActiveSection] = useState(null);
+  const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
   const scrollRef = useRef(null);
 
   // আজকের লাইভ হাজিরা স্ট্যাটাস
@@ -129,12 +131,30 @@ const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelet
   const delay = (i) => `${i * 0.07}s`;
 
   // ── PRINT / ACTION HANDLERS ──
-const handlePrintIDCard = () => {
+const handlePrintIDCard = (designId = 'classic', curveEnabled = true) => {
+  const solidBlack = designId === 'solid-black';
+  const emerald = designId === 'emerald';
+  const royalNavy = designId === 'royal-navy';
+  const premiumGreen = designId === 'premium-green';
+  const premiumPink = designId === 'premium-pink';
+  const roseGradient = designId === 'rose-gradient';
+  const cardBackground = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink || roseGradient) ? '#FFFFFF' : '#E5EDF8';
+  const headerBackground = solidBlack ? '#000000' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#9F1239' : roseGradient ? 'linear-gradient(135deg,#C4003A 0%,#EC0A4A 32%,#F54A86 62%,#F8A4C4 82%,#FDF2F7 100%)' : 'linear-gradient(to bottom, #12315C 0%, #245AA5 100%)';
+  const accentBackground = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#FFFFFF' : roseGradient ? '#FFF4F8' : '#CFDEF0';
+  const qrBackground = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#FFFFFF' : roseGradient ? '#FFF7FA' : '#C9DCF4';
+  const borderColor = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#D1D5DB' : roseGradient ? '#F3A6C1' : '#B4C7E0';
+  const primaryColor = solidBlack ? '#000000' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#9F1239' : roseGradient ? '#EC0A4A' : '#163E73';
+  const curveSvg =
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'>` +
+    `<path fill='${primaryColor}' d='M0,24 L0,0 C20,0 30,8 50,8 C70,8 80,2 95,2 C120,2 125,20 148,20 C160,20 165,17 178,17 C190,17 195,22 200,24 Z'/>` +
+    `</svg>`;
+  const curveUrl = `url("data:image/svg+xml,${encodeURIComponent(curveSvg)}")`;
   // QR Code Data preparation
   const qrData = `${window.location.origin}/${data.ID}`;
   const qrImage = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrData)}`;
 
   const w = window.open('', '_blank');
+  if (!w) return;
   w.document.write(`
     <html>
       <head>
@@ -180,17 +200,16 @@ const handlePrintIDCard = () => {
             width: 2.125in;
             height: 3.375in;
             position: relative;
-            background: #E5EDF8;
+            background: ${cardBackground};
             border-radius: 8px;
             overflow: hidden;
-           
-            border: 1px solid #B4C7E0;
+            border: 1px solid ${borderColor};
             box-sizing: border-box;
           }
 
           /* --- FRONT DESIGN (ORIGINAL) --- */
           .front-header {
-            background: linear-gradient(to bottom, #12315C 0%, #245AA5 100%);
+            background: ${headerBackground};
             height: 65px;
             color: white;
             text-align: center;
@@ -201,15 +220,25 @@ const handlePrintIDCard = () => {
             z-index: 1;
           }
           
-          .curve {
-             position: absolute;
-             bottom: -30px;
-             left: 0;
-             width: 100%;
-             height: 30px;
-             background: #245AA5;
-             border-radius: 0 0 50% 50%;
-             z-index: -1;
+          .front-header-main {
+            height: 95px;
+            display: block;
+            border-radius: 0 0 50% 50% / 0 0 22px 22px;
+            overflow: hidden;
+          }
+ 
+          .front-header-main h2 {
+            position: absolute;
+            top: 12px;
+            left: 5px;
+            right: 5px;
+          }
+ 
+          .front-header-main p {
+            position: absolute;
+            top: 30px;
+            left: 5px;
+            right: 5px;
           }
 
           .front-header h2 {
@@ -232,7 +261,7 @@ const handlePrintIDCard = () => {
   .photo-box {
         width: 72px;
         height: 72px;
-  margin: -10px auto 0;
+  margin: -42px auto 0;
   position: relative;
   z-index: 2;
   background: white;
@@ -260,7 +289,7 @@ const handlePrintIDCard = () => {
           .s-name-bn { font-size: 11px; font-weight: 600; color: #000; }
           
           .id-pill {
-             background: #163E73;
+             background: ${primaryColor};
              color: white;
              font-size: 9px;
              padding: 1px 8px;
@@ -307,7 +336,7 @@ const handlePrintIDCard = () => {
           }
           .sig-line {
              width: 60px;
-             border-top: 1px solid #163E73;
+             border-top: 1px solid #000000;
              margin-bottom: 2px;
           }
           .sig-text {
@@ -321,13 +350,13 @@ const handlePrintIDCard = () => {
              height: 100%;
              display: flex;
              flex-direction: column;
-             background: #E5EDF8;
+             background: ${cardBackground};
              position: relative;
           }
 
           .back-top-strip {
              height: 30px;
-             background: #163E73;
+             background: ${primaryColor};
              width: 100%;
           }
 
@@ -343,8 +372,8 @@ const handlePrintIDCard = () => {
 
           .guardian-card {
              width: 100%;
-             border: 1px solid #B4C7E0;
-             background: #CFDEF0;
+             border: 1px solid ${borderColor};
+             background: ${accentBackground};
              border-radius: 6px;
              padding: 6px;
              margin-bottom: 8px;
@@ -376,9 +405,9 @@ const handlePrintIDCard = () => {
              gap: 8px;
              margin: 5px 0 8px;
              width: 100%;
-             background: #C9DCF4;
+             background: ${qrBackground};
              padding: 4px;
-             border: 1px dashed #3F70B8;
+             border: 1px dashed ${solidBlack ? '#111111' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#BE123C' : roseGradient ? '#F54A86' : '#3F70B8'};
              border-radius: 6px;
              box-sizing: border-box;
           }
@@ -437,7 +466,7 @@ const handlePrintIDCard = () => {
           .emergency-num { font-size: 10px; font-weight: 800; color: #b91c1c; }
 
           .return-strip {
-             background: #163E73;
+             background: ${primaryColor};
              color: white;
              font-size: 7px;
              text-align: center;
@@ -445,6 +474,19 @@ const handlePrintIDCard = () => {
              width: 100%;
              margin-top: 5px;
           }
+
+           .front-curve {
+              position: absolute;
+              left: 0;
+              bottom: 0;
+              width: 100%;
+              height: 24px;
+              background-image: ${curveUrl};
+              background-repeat: no-repeat;
+              background-size: 100% 100%;
+              z-index: 0;
+              pointer-events: none;
+           }
 
         </style>
       </head>
@@ -454,10 +496,9 @@ const handlePrintIDCard = () => {
           
           <!-- FRONT SIDE (ORIGINAL) -->
           <div class="id-card-box">
-             <div class="front-header">
+             <div class="front-header front-header-main">
                 <h2>${CONFIG.APP_NAME}</h2>
                 <p>Sarafbhata, Rangunia, Chattogram</p>
-                <div class="curve"></div>
              </div>
              
              <div class="photo-box">
@@ -510,6 +551,7 @@ const handlePrintIDCard = () => {
                 <div class="sig-line"></div>
                 <div class="sig-text">Superintendent</div>
              </div>
+             ${curveEnabled ? '<div class="front-curve"></div>' : ''}
           </div>
 
           <!-- BACK SIDE (PROFESSIONAL) -->
@@ -583,6 +625,9 @@ const handlePrintIDCard = () => {
 
         </div>
         </div>
+      <script>
+        window.onload = function () { setTimeout(() => window.print(), 700); };
+      <\/script>
       </body>
     </html>
   `);
@@ -591,6 +636,7 @@ const handlePrintIDCard = () => {
 
 const handlePrintProfile = () => {
   const w = window.open('', '_blank');
+  if (!w) return;
   const origin = window.location.origin;
   const logoUrl = `${origin}/logo.png`;
   const verifyUrl = `${origin}/${data.ID}`;
@@ -933,7 +979,7 @@ if (currentUser?.role === "Admin") {
       label: 'ID Card',
       gradient: 'linear-gradient(135deg, #4338CA, #6366F1)',
       glow: 'rgba(99,102,241,0.35)',
-      onClick: handlePrintIDCard
+      onClick: () => setIsIdCardModalOpen(true)
     },
     {
       icon: FileText,
@@ -1816,6 +1862,15 @@ if (currentUser?.role === "Admin") {
         )}
 
       </div>
+      <IdCardDesignModal
+        isOpen={isIdCardModalOpen}
+        onClose={() => setIsIdCardModalOpen(false)}
+        student={data}
+        onPrint={(designId, curveEnabled) => {
+          setIsIdCardModalOpen(false);
+          handlePrintIDCard(designId, curveEnabled);
+        }}
+      />
     </>
   );
 };
