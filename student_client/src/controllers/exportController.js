@@ -11,12 +11,6 @@ import { CONFIG, DEFAULT_IMAGE, getPortalSettings } from '../config/systemConfig
 import { canExportStudents, formatBloodGroup, formatDate, toISODate } from '../models/studentModel';
 
 // ── vCard EXPORT HELPERS (ported from register→contact tool) ──
-const CONTACT_CLASS_CODE = {
-  "Play": "00", "Nursery": "0",
-  "One": "1", "Two": "2", "Three": "3", "Four": "4",
-  "Five": "5", "Six": "6", "Seven": "7", "Eight": "8", "Nine": "9", "Ten": "10"
-};
-
 const vcardEscape = (str) => {
   if (str === undefined || str === null) return "";
   return String(str)
@@ -75,15 +69,12 @@ const buildContactNote = (s) => {
 };
 
 const normalizeForVCard = (data) => {
-  const rawClass = (data.ClassEn || "").trim();
-  const code = CONTACT_CLASS_CODE[rawClass] || "0";
-  const nameEn = data.StudentNameEn || "";
+  const contactName = String(data.StudentNameEn || data.StudentNameBn || '').trim();
   return {
     id: data.ID,
-    code,
     classEn: data.ClassEn,
     roll: data.Roll,
-    nameEn,
+    nameEn: data.StudentNameEn || '',
     nameBn: data.StudentNameBn,
     brn: data.BRN,
     dob: toISODate(data.DOB),
@@ -95,7 +86,7 @@ const normalizeForVCard = (data) => {
     houseEn: data.HouseNameEn, villageEn: data.VillageEn,
     unionEn: data.UnionEn, upazilaEn: data.UpazilaEn, districtEn: data.DistrictEn,
     imageUrl: data.ImageURL,
-    vcardName: `${code} ${nameEn}`.trim()
+    vcardName: contactName
   };
 };
 

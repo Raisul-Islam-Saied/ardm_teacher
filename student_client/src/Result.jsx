@@ -1,4 +1,5 @@
 import { toPng } from 'html-to-image';
+import MeritListModal from './MeritListModal';
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,6 +16,7 @@ import {
   Home,
   LayoutDashboard,
   Loader2,
+  Printer,
   PlusCircle,
   RefreshCw,
   Search,
@@ -640,6 +642,7 @@ export default function Result() {
   });
   
   const [publishedExams, setPublishedExams] = useState([]);
+  const [expandedResultGroups, setExpandedResultGroups] = useState(() => new Set());
   const [isFetching, setIsFetching] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -682,6 +685,11 @@ const [isDownloading, setIsDownloading] = useState(false);
 const [isSearching, setIsSearching] = useState(false);
 const [cachedSheets, setCachedSheets] = useState({}); // 👈 এই লাইনটি যোগ করুন
   const [selectedExam, setSelectedExam] = useState(null);
+  const [isMeritListOpen, setIsMeritListOpen] = useState(false);
+  const [meritListSheets, setMeritListSheets] = useState([]);
+  const [meritListExamInfo, setMeritListExamInfo] = useState({ examName: '', year: '' });
+  const [isMeritListLoading, setIsMeritListLoading] = useState(false);
+  const meritListHistoryClosingRef = useRef(false);
   const resultAreaRef = useRef(null);
   const [isResultVisible, setIsResultVisible] = useState(false);
   const [showSearchValidation, setShowSearchValidation] = useState(false);
@@ -717,6 +725,15 @@ const navigate = useNavigate();
   // Handle Browser Back Button (popstate)
  useEffect(() => {
   const handlePopState = () => {
+    if (meritListHistoryClosingRef.current) {
+      meritListHistoryClosingRef.current = false;
+      return;
+    }
+    if (isMeritListOpen) {
+      setIsMeritListOpen(false);
+      setIsMeritListLoading(false);
+      return;
+    }
 
     // Marksheet থেকে back → Search page
     if (searchResult) {
@@ -748,7 +765,7 @@ const navigate = useNavigate();
 
   window.addEventListener('popstate', handlePopState);
   return () => window.removeEventListener('popstate', handlePopState);
-}, [searchResult, selectedExam, activeTab, canManage]);
+}, [searchResult, selectedExam, activeTab, canManage, isMeritListOpen]);
 
     // মার্কশিট ওপেন হলে পেজটি স্ক্রোল করে একদম উপরে নিয়ে যাওয়ার জন্য
   useEffect(() => {
@@ -1407,6 +1424,184 @@ if (!isPublished && !canBypassTimer) {
   const displayedExams = isClassAdmin 
     ? publishedExams.filter(exam => parseSheetName(exam.sheetName).className === userFormattedClass) 
     : publishedExams;
+
+  const normalizeClassKey = (className) => {
+    const rawName = String(className || '').trim();
+    const englishName = CLASS_BN_TO_EN[rawName] || rawName;
+    return englishName.replace(/^class\s+/i, '').trim().toLowerCase();
+  };
+  const classOptionByKey = new Map(
+    classOptions.map((option) => [normalizeClassKey(option.val), option])
+  );
+  const availableClasses = isClassAdmin
+    ? classOptions.filter((option) => normalizeClassKey(option.val) === normalizeClassKey(userFormattedClass))
+    : classOptions;
+  const examOrder = new Map(examOptions.map((option, index) => [option.val, index]));
+  const resultGroupsByKey = new Map();
+
+  displayedExams.forEach((exam) => {
+    const info = parseSheetName(exam.sheetName);
+    const groupKey = `${info.year}\u0000${info.examName}`;
+    if (!resultGroupsByKey.has(groupKey)) {
+      resultGroupsByKey.set(groupKey, {
+        year: info.year,
+        examName: info.examName,
+        latestTimestamp: info.timestamp || 0,
+        sheetsByClass: new Map(),
+        otherSheets: []
+      });
+    }
+
+    const group = resultGroupsByKey.get(groupKey);
+    group.latestTimestamp = Math.max(group.latestTimestamp, info.timestamp || 0);
+    const classOption = classOptionByKey.get(normalizeClassKey(info.className));
+    if (!classOption) {
+      group.otherSheets.push({ exam, info });
+      return;
+    }
+    if (!group.sheetsByClass.has(classOption.val)) {
+      group.sheetsByClass.set(classOption.val, []);
+    }
+    group.sheetsByClass.get(classOption.val).push({ exam, info });
+  });
+
+  const resultGroups = Array.from(resultGroupsByKey.values()).sort((first, second) => {
+    const timestampDifference = second.latestTimestamp - first.latestTimestamp;
+    if (timestampDifference !== 0) return timestampDifference;
+    const yearDifference = Number(second.year) - Number(first.year);
+    if (Number.isFinite(yearDifference) && yearDifference !== 0) return yearDifference;
+    const examDifference = (examOrder.get(first.examName) ?? Number.MAX_SAFE_INTEGER)
+      - (examOrder.get(second.examName) ?? Number.MAX_SAFE_INTEGER);
+    if (examDifference !== 0) return examDifference;
+    return String(first.examName).localeCompare(String(second.examName));
+  });
+
+  resultGroups.forEach((group) => {
+    group.sheetsByClass.forEach((sheets) => {
+      sheets.sort((first, second) => (second.info.timestamp || 0) - (first.info.timestamp || 0));
+    });
+  });
+
+  const closeMeritList = () => {
+    setIsMeritListOpen(false);
+    setIsMeritListLoading(false);
+    if (window.history.state?.meritListModal) {
+      meritListHistoryClosingRef.current = true;
+      window.history.back();
+    }
+  };
+
+  const loadMeritSheet = async (sheetName) => {
+    const response = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'search',
+        sheetName,
+        key: canManage ? ADMIN_SECRET : ''
+      })
+    });
+    const result = await response.json();
+    if (result.status !== 'success' || !Array.isArray(result.data)) {
+      throw new Error(result.message || `শিটের ডাটা পাওয়া যায়নি: ${sheetName}`);
+    }
+    return result.data;
+  };
+
+  const openMeritList = async (targetExams) => {
+    if (!canManage || !targetExams.length) return;
+    const firstInfo = parseSheetName(targetExams[0].sheetName);
+    window.history.pushState({ meritListModal: true }, '');
+    setIsMeritListOpen(true);
+    setIsMeritListLoading(true);
+    setMeritListSheets([]);
+    setMeritListExamInfo({ examName: firstInfo.examName, year: firstInfo.year });
+
+    try {
+      const currentSheets = await Promise.all(targetExams.map(async (exam) => ({
+        exam,
+        info: parseSheetName(exam.sheetName),
+        data: Array.isArray(exam.data) ? exam.data : await loadMeritSheet(exam.sheetName)
+      })));
+
+      const sheetsWithPrevious = await Promise.all(currentSheets.map(async ({ exam, info, data }) => {
+        const previousExam = publishedExams
+          .filter((candidate) => {
+            const candidateInfo = parseSheetName(candidate.sheetName);
+            return normalizeClassKey(candidateInfo.className) === normalizeClassKey(info.className)
+              && candidateInfo.timestamp
+              && info.timestamp
+              && candidateInfo.timestamp < info.timestamp
+              && (candidateInfo.examName !== info.examName || candidateInfo.year !== info.year);
+          })
+          .sort((first, second) =>
+            (parseSheetName(second.sheetName).timestamp || 0) - (parseSheetName(first.sheetName).timestamp || 0)
+          )[0];
+
+        if (!previousExam) {
+          return { sheetName: exam.sheetName, className: info.className, data, previousData: [] };
+        }
+
+        try {
+          const previousData = await loadMeritSheet(previousExam.sheetName);
+          return { sheetName: exam.sheetName, className: info.className, data, previousData };
+        } catch (error) {
+          console.warn('আগের পরীক্ষার রোল পাওয়া যায়নি:', error);
+          return { sheetName: exam.sheetName, className: info.className, data, previousData: [] };
+        }
+      }));
+
+      setMeritListSheets(sheetsWithPrevious);
+    } catch (error) {
+      closeMeritList();
+      showToast(error.message || 'মেধাতালিকার ডাটা লোড করা যায়নি', 'error');
+    } finally {
+      setIsMeritListLoading(false);
+    }
+  };
+
+  const openExam = async (exam) => {
+    if (isAdmin && exam.data) {
+      window.history.pushState({ view: 'exam' }, '');
+      setSelectedExam(exam);
+      return;
+    }
+
+    showToast('ডাটা লোড হচ্ছে...', 'loading');
+    try {
+      const response = await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'search',
+          sheetName: exam.sheetName,
+          key: canManage ? ADMIN_SECRET : ''
+        })
+      });
+      const result = await response.json();
+      if (result.status !== 'success') {
+        hideToast();
+        showToast('ডাটা লোড করা যায়নি', 'error');
+        return;
+      }
+
+      hideToast();
+      window.history.pushState({ view: 'exam' }, '');
+      setSelectedExam({ ...exam, data: result.data });
+    } catch {
+      hideToast();
+      showToast('সার্ভার সমস্যা', 'error');
+    }
+  };
+
+  const toggleResultGroup = (groupKey) => {
+    setExpandedResultGroups((current) => {
+      const next = new Set(current);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  };
 
   // Header Title Logic securely generated
   const getHeaderTitle = () => {
@@ -2282,6 +2477,7 @@ const handleDownloadImage = async () => {
 const isExpired = info.timestamp && Date.now() > info.timestamp;
 
     return (
+      <>
       <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       {toast.show && (
   <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999]">
@@ -2325,6 +2521,13 @@ const isExpired = info.timestamp && Date.now() > info.timestamp;
             </div>
           </div>
               <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto mt-4 md:mt-0">
+          <button
+            type="button"
+            onClick={() => openMeritList([{ ...selectedExam, className: info.className }])}
+            className="bg-slate-900 hover:bg-slate-700 text-white px-5 py-2.5 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors w-full md:w-auto"
+          >
+            <Printer className="w-4 h-4" /> মেধাতালিকা
+          </button>
           <button 
             onClick={handleDownloadCSV}
             className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-5 py-2.5 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors border border-emerald-200 w-full md:w-auto"
@@ -2373,6 +2576,15 @@ const isExpired = info.timestamp && Date.now() > info.timestamp;
           </div>
         </div>
       </div>
+      <MeritListModal
+        isOpen={isMeritListOpen}
+        onClose={closeMeritList}
+        sheets={meritListSheets}
+        examName={examMap[meritListExamInfo.examName] || meritListExamInfo.examName}
+        year={meritListExamInfo.year}
+        loading={isMeritListLoading}
+      />
+      </>
     );
   }
 
@@ -2533,82 +2745,140 @@ const isExpired = info.timestamp && Date.now() > info.timestamp;
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
-                {displayedExams.map((exam, index) => {
-                  const info = parseSheetName(exam.sheetName);
+              <div className="space-y-6">
+                {resultGroups.map((group) => {
+                  const groupKey = `${group.year}\u0000${group.examName}`;
+                  const isExpanded = expandedResultGroups.has(groupKey);
+                  const availableClassCount = availableClasses.filter(
+                    (classOption) => (group.sheetsByClass.get(classOption.val) || []).length > 0
+                  ).length;
                   return (
-                    <div 
-                      key={index} 
-                    onClick={async () => {
-
-  // 🔥 ADMIN হলে already data আছে
-  if (isAdmin && exam.data) {
-    window.history.pushState({ view: "exam" }, "");
-
-
-    setSelectedExam(exam);
-    return;
-  }
-
-  // 🔽 Class admin / Public → তখন fetch
-  showToast("ডাটা লোড হচ্ছে...", "loading");
-
-    try {
-    const res = await fetch(GOOGLE_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'search',
-        sheetName: exam.sheetName,
-        key: canManage ? ADMIN_SECRET : ""  // 👈 এখানেও এই লাইনটি যোগ করতে হবে
-      })
-    });
-
-    const result = await res.json();
-
-    if (result.status === 'success') {
-      hideToast();
-      window.history.pushState({ view: "exam" }, "");
-
-      setSelectedExam({
-        ...exam,
-        data: result.data
-      });
-    } else {
-      hideToast();
-      showToast("ডাটা লোড করা যায়নি", "error");
-    }
-
-  } catch (e) {
-    hideToast();
-    showToast("সার্ভার সমস্যা", "error");
-  }
-}}
-
-
-                      className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200 hover:border-teal-300 hover:shadow-md cursor-pointer transition-all group flex flex-col"
+                    <section
+                      key={groupKey}
+                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                     >
-                      <div className="flex items-start justify-between mb-4 md:mb-5">
-                        <div className="w-12 md:w-14 h-12 md:h-14 bg-teal-50 rounded-xl flex items-center justify-center border border-teal-100 group-hover:bg-teal-600 transition-colors">
-                          <BookOpen className="w-6 md:w-7 h-6 md:h-7 text-teal-600 group-hover:text-white transition-colors" />
-                        </div>
-                        <span className="bg-slate-100 text-slate-600 text-[10px] md:text-xs font-bold px-3 py-1 rounded-full border border-slate-200">
-                          {info.year}
-                        </span>
-                      </div>
-                      
-                      <div className="flex-1">
-                        <h3 className="font-extrabold text-slate-800 text-lg md:text-xl mb-1 truncate">{info.className}</h3>
-                        <p className="text-teal-600 text-xs md:text-sm font-bold truncate">{info.examName}</p>
+                      <div className="flex items-center gap-2 bg-gradient-to-r from-teal-50 to-white p-2 sm:gap-3 sm:px-4 md:px-6">
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={`result-group-${resultGroups.indexOf(group)}`}
+                          onClick={() => toggleResultGroup(groupKey)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-teal-100/70"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-teal-700">
+                              শিক্ষাবর্ষ {group.year}
+                            </p>
+                            <h3 className="mt-1 truncate text-base font-extrabold text-slate-800 md:text-lg">
+                              {examMap[group.examName] || group.examName}
+                            </h3>
+                          </div>
+                          <span className="hidden shrink-0 items-center rounded-full border border-teal-100 bg-white px-3 py-1 text-[10px] font-bold text-slate-600 sm:inline-flex">
+                            {toBn(availableClassCount)} / {toBn(availableClasses.length)} শ্রেণির ফলাফল
+                          </span>
+                          <ChevronRight className={`h-5 w-5 shrink-0 text-teal-700 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            disabled={!availableClassCount}
+                            onClick={() => {
+                              const latestClassSheets = availableClasses
+                                .map((classOption) => group.sheetsByClass.get(classOption.val)?.[0]?.exam)
+                                .filter(Boolean);
+                              openMeritList(latestClassSheets);
+                            }}
+                            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
+                          >
+                            <Printer className="h-4 w-4" />
+                            <span className="hidden sm:inline">মেধাতালিকা</span>
+                          </button>
+                        )}
                       </div>
 
-                      <div className="mt-4 md:mt-6 pt-3 md:pt-4 border-t border-slate-100 flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-slate-500 text-[10px] md:text-xs font-medium">
-                          <Clock className="w-3.5 md:w-4 h-3.5 md:h-4" /> {info.date}
+                      {isExpanded && (
+                        <div
+                          id={`result-group-${resultGroups.indexOf(group)}`}
+                          className="grid grid-cols-1 gap-3 border-t border-slate-100 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3 xl:grid-cols-4"
+                        >
+                        {availableClasses.map((classOption) => {
+                          const classSheets = group.sheetsByClass.get(classOption.val) || [];
+                          return (
+                            <div
+                              key={classOption.val}
+                              className={`rounded-xl border p-3 ${
+                                classSheets.length
+                                  ? 'border-slate-200 bg-white'
+                                  : 'border-dashed border-slate-200 bg-slate-50/70'
+                              }`}
+                            >
+                              <div className="mb-2 flex items-center justify-between gap-2">
+                                <h4 className="truncate text-sm font-extrabold text-slate-800">
+                                  {classOption.label}
+                                </h4>
+                                {classSheets.length > 0 && (
+                                  <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-black text-emerald-700">
+                                    {toBn(classSheets.length)}টি
+                                  </span>
+                                )}
+                              </div>
+
+                              {classSheets.length === 0 ? (
+                                <p className="py-2 text-[10px] font-medium text-slate-400">
+                                  এই পরীক্ষার ফলাফল আপলোড হয়নি
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {classSheets.map(({ exam, info }, sheetIndex) => (
+                                    <button
+                                      key={`${exam.sheetName}-${sheetIndex}`}
+                                      type="button"
+                                      onClick={() => openExam(exam)}
+                                      className="group flex w-full items-center justify-between gap-2 rounded-lg bg-teal-50/70 px-2.5 py-2 text-left transition hover:bg-teal-100"
+                                    >
+                                      <span className="flex min-w-0 items-center gap-1.5 text-[10px] font-semibold text-slate-600">
+                                        <Clock className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                                        <span className="truncate">{info.date}</span>
+                                        {info.customWeight && (
+                                          <span className="shrink-0 text-[9px] text-slate-400">
+                                            {info.customWeight}
+                                          </span>
+                                        )}
+                                      </span>
+                                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-teal-700" />
+                                    </button>
+                                  ))}
+                                  {canManage && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openMeritList([classSheets[0].exam])}
+                                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-[10px] font-extrabold text-slate-700 transition hover:border-slate-500 hover:bg-slate-50"
+                                    >
+                                      <Printer className="h-3.5 w-3.5" /> এই শ্রেণির মেধাতালিকা
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {group.otherSheets.map(({ exam, info }, sheetIndex) => (
+                          <button
+                            key={`${exam.sheetName}-${sheetIndex}`}
+                            type="button"
+                            onClick={() => openExam(exam)}
+                            className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-left transition hover:bg-amber-100"
+                          >
+                            <span className="block text-sm font-extrabold text-slate-800">{info.className}</span>
+                            <span className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold text-slate-600">
+                              <Clock className="h-3.5 w-3.5 text-amber-600" /> {info.date}
+                            </span>
+                          </button>
+                        ))}
                         </div>
-                        <ChevronRight className="w-4 md:w-5 h-4 md:h-5 text-slate-300 group-hover:text-teal-600 transition-colors" />
-                      </div>
-                    </div>
+                      )}
+                    </section>
                   );
                 })}
               </div>
@@ -2903,6 +3173,15 @@ const isExpired = info.timestamp && Date.now() > info.timestamp;
           </div>
         </div>
       )}
+
+      <MeritListModal
+        isOpen={isMeritListOpen}
+        onClose={closeMeritList}
+        sheets={meritListSheets}
+        examName={examMap[meritListExamInfo.examName] || meritListExamInfo.examName}
+        year={meritListExamInfo.year}
+        loading={isMeritListLoading}
+      />
 
       {/* Global Styles for Print and Fonts */}
       <style dangerouslySetInnerHTML={{ __html: `
