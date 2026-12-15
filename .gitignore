@@ -3,6 +3,7 @@ node_modules/
 client/node_modules/
 server/node_modules/
 k40_mobile_app/
+teacher_mobile_app/.expo/
 
 # Production builds
 client/dist/

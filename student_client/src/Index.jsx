@@ -37,6 +37,7 @@ import { CLASS_ORDER, CONFIG } from "./config/systemConfig";
 import useStudentController from "./controllers/useStudentController";
 import { canCreateStudent, canEditStudent } from './models/studentModel';
 import { systemSettingsApi } from './services/studentApiService';
+import IdCardDesignModal from './views/IdCardDesignModal';
 import {
   AnimatedCount,
   GenderBar,
@@ -67,6 +68,7 @@ const Index = () => {
   const isTeacherAttendanceRoute = location.pathname === '/teacher/attendance';
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [openDesktopMenu, setOpenDesktopMenu] = useState(null);
+  const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
 
   const {
     currentUser, authLoading, portalSettings, login, handleLogout,
@@ -579,7 +581,7 @@ const Index = () => {
                       { icon: FileText, label: 'Excel', gradient: 'linear-gradient(135deg,#047857,#10B981)', glow: '#10B981', onClick: handleExportExcel },
                       { icon: Printer, label: 'PDF Info', gradient: 'linear-gradient(135deg,#C2410C,#F97316)', glow: '#F97316', onClick: handleExportPDF },
                       { icon: Layers, label: 'Table', gradient: 'linear-gradient(135deg,#1E3A8A,#3B82F6)', glow: '#3B82F6', onClick: handleExportTablePDF },
-                      { icon: IdCard, label: 'ID Card', gradient: 'linear-gradient(135deg,#5B21B6,#8B5CF6)', glow: '#8B5CF6', onClick: handleExportAllIDCards },
+                      { icon: IdCard, label: 'ID Card', gradient: 'linear-gradient(135deg,#5B21B6,#8B5CF6)', glow: '#8B5CF6', onClick: () => setIsIdCardModalOpen(true) },
                       { icon: FileSpreadsheet, label: 'Bio CSV', gradient: 'linear-gradient(135deg,#0F766E,#14B8A6)', glow: '#14B8A6', onClick: handleExportBiometricCSV },
                       { icon: Printer, label: 'Smart PDF', gradient: 'linear-gradient(135deg,#4F46E5,#818CF8)', glow: '#818CF8', onClick: () => { if (checkExportPermission()) setIsPdfModalOpen(true); } },
                       { icon: Contact, label: 'Contact', gradient: 'linear-gradient(135deg,#0E7490,#22D3EE)', glow: '#22D3EE', onClick: handleExportContacts },
@@ -1137,6 +1139,16 @@ const Index = () => {
         onClose={() => setIsPdfModalOpen(false)}
         data={filteredList}
         appName={CONFIG.APP_NAME}
+      />
+
+      <IdCardDesignModal
+        isOpen={isIdCardModalOpen}
+        onClose={() => setIsIdCardModalOpen(false)}
+        student={filteredList?.[0] || detailData}
+        onPrint={(designId, curveEnabled) => {
+          setIsIdCardModalOpen(false);
+          handleExportAllIDCards(designId, curveEnabled);
+        }}
       />
     </div>
   );
