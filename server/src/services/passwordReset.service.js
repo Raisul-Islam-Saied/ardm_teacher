@@ -93,6 +93,7 @@ const resetPasswordWithToken = async ({ token, newPassword }) => {
     teacher.failedLoginAttempts = 0;
     teacher.lockUntil = null;
     await teacher.save();
+    return teacher;
 };
 
 module.exports = {

@@ -556,13 +556,51 @@ export function TeacherProfileView() {
     const toast = useToast();
     const { user, establishSession } = useAuth();
     const { teacher } = useResolvedTeacherProfile();
-    const [tab, setTab] = useState('ID_CARD'); // 'ID_CARD' | 'PASSWORD'
+    const [tab, setTab] = useState('ID_CARD'); // 'ID_CARD' | 'PASSWORD' | 'SESSIONS'
+    const [sessionData, setSessionData] = useState({ sessions: [], loginEvents: [], summary: {} });
+    const [isLoadingSessions, setIsLoadingSessions] = useState(false);
     const [passForm, setPassForm] = useState({
         currentPassword: '',
         newPassword: '',
         confirmPassword: ''
     });
     const [isSavingPass, setIsSavingPass] = useState(false);
+
+    const loadSessions = async () => {
+        setIsLoadingSessions(true);
+        try {
+            const res = await axiosClient.get('/auth/sessions');
+            setSessionData(res.data?.data || { sessions: [], loginEvents: [], summary: {} });
+        } catch (error) {
+            toast.error(extractApiErrorMessage(error, 'সেশন তথ্য লোড করা যায়নি।'));
+        } finally {
+            setIsLoadingSessions(false);
+        }
+    };
+
+    useEffect(() => {
+        if (tab === 'SESSIONS') loadSessions();
+    }, [tab]);
+
+    const revokeSession = async (sessionId) => {
+        try {
+            await axiosClient.delete(`/auth/sessions/${sessionId}`);
+            toast.success('নির্বাচিত ডিভাইসের লগইন বাতিল হয়েছে।');
+            await loadSessions();
+        } catch (error) {
+            toast.error(extractApiErrorMessage(error, 'সেশন লগআউট করা যায়নি।'));
+        }
+    };
+
+    const revokeOtherSessions = async () => {
+        try {
+            await axiosClient.post('/auth/sessions/revoke-others');
+            toast.success('অন্যান্য ডিভাইসের লগইন সফলভাবে বাতিল হয়েছে।');
+            await loadSessions();
+        } catch (error) {
+            toast.error(extractApiErrorMessage(error, 'অন্যান্য সেশন বাতিল করা যায়নি।'));
+        }
+    };
 
     const handleSelfPasswordChange = async (e) => {
         e.preventDefault();
@@ -616,6 +654,17 @@ export function TeacherProfileView() {
                         <KeyRound className="w-4 h-4" />
                         পাসওয়ার্ড পরিবর্তন করুন
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => setTab('SESSIONS')}
+                        className={cn(
+                            'px-4 py-2 rounded-lg font-bengali text-xs sm:text-sm font-semibold transition-all flex items-center gap-2',
+                            tab === 'SESSIONS' ? 'bg-emerald text-white shadow-2xs' : 'text-ink-soft'
+                        )}
+                    >
+                        <ShieldCheck className="w-4 h-4" />
+                        লগইন ও ডিভাইস
+                    </button>
                 </div>
             </div>
 
@@ -656,7 +705,7 @@ export function TeacherProfileView() {
                         }}
                     />
                 </div>
-            ) : (
+            ) : tab === 'PASSWORD' ? (
                 <div className="ledger-surface p-6 sm:p-8 max-w-xl mx-auto bg-paper-panel">
                     <Badge variant="gold" size="sm" mono className="mb-2">
                         SELF-SERVICE SECURITY
@@ -717,6 +766,64 @@ export function TeacherProfileView() {
                             <span className="font-bengali">পাসওয়ার্ড আপডেট সংরক্ষণ করুন</span>
                         </Button>
                     </form>
+                </div>
+            ) : (
+                <div className="ledger-surface p-5 sm:p-6 bg-paper-panel space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-faint pb-4">
+                        <div>
+                            <Badge variant="gold" size="sm" mono>LOGIN SECURITY</Badge>
+                            <h2 className="mt-2 font-bengali text-xl font-bold text-emerald-deep">লগইন করা ডিভাইস ও সেশন</h2>
+                        </div>
+                        <Button type="button" variant="danger" size="sm" onClick={revokeOtherSessions}>
+                            অন্য সব ডিভাইস লগআউট
+                        </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="rounded-xl border border-ink-faint p-4">
+                            <p className="font-bengali text-xs text-ink-muted">সফল লগইন</p>
+                            <p className="mt-1 font-mono text-2xl font-bold text-emerald-deep">{toBengaliDigits(sessionData.summary.loginCount || 0)}</p>
+                        </div>
+                        <div className="rounded-xl border border-ink-faint p-4">
+                            <p className="font-bengali text-xs text-ink-muted">ডিভাইস</p>
+                            <p className="mt-1 font-mono text-2xl font-bold text-emerald-deep">{toBengaliDigits(sessionData.summary.deviceCount || 0)}</p>
+                        </div>
+                        <div className="rounded-xl border border-ink-faint p-4">
+                            <p className="font-bengali text-xs text-ink-muted">সক্রিয় সেশন</p>
+                            <p className="mt-1 font-mono text-2xl font-bold text-emerald-deep">{toBengaliDigits(sessionData.summary.activeSessionCount || 0)}</p>
+                        </div>
+                    </div>
+
+                    {isLoadingSessions ? (
+                        <p className="py-8 text-center font-bengali text-sm text-ink-muted">সেশন তথ্য লোড হচ্ছে...</p>
+                    ) : (
+                        <div className="space-y-3">
+                            {sessionData.sessions.map((session) => (
+                                <div key={session._id} className="rounded-xl border border-ink-faint p-4 flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <ShieldCheck className="h-4 w-4 text-gold-deep" />
+                                            <p className="font-bengali text-sm font-bold text-emerald-deep">{session.deviceName}</p>
+                                            <Badge variant={session.status === 'active' ? 'success' : 'neutral'} size="sm">
+                                                {session.status === 'active' ? 'সক্রিয়' : 'লগআউট'}
+                                            </Badge>
+                                        </div>
+                                        <p className="mt-1 font-bengali text-xs text-ink-muted">
+                                            {session.browser} · {session.ipAddress || 'IP অজানা'} · শেষ দেখা: {session.lastSeenAt ? moment(session.lastSeenAt).format('YYYY-MM-DD hh:mm A') : '—'}
+                                        </p>
+                                    </div>
+                                    {session.status === 'active' && (
+                                        <Button type="button" variant="secondary" size="sm" onClick={() => revokeSession(session._id)}>
+                                            লগআউট
+                                        </Button>
+                                    )}
+                                </div>
+                            ))}
+                            {sessionData.sessions.length === 0 && (
+                                <p className="py-8 text-center font-bengali text-sm text-ink-muted">কোনো সেশন পাওয়া যায়নি।</p>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 
 const DEFAULT_JWT_EXPIRES_IN = '90d';
 const MAX_SESSION_AGE_MS = 365 * 24 * 60 * 60 * 1000;
@@ -30,8 +31,8 @@ const getJwtSessionMaxAgeMs = () => {
     return maxAgeMs;
 };
 
-const signAccessToken = (id, role) => jwt.sign(
-    { id, role },
+const signAccessToken = (id, role, sessionId) => jwt.sign(
+    { id, role, sid: sessionId || crypto.randomUUID() },
     process.env.JWT_SECRET,
     { expiresIn: getJwtExpiresIn() }
 );

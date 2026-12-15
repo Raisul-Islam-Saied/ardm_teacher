@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     Settings,
     Clock,
@@ -70,6 +71,7 @@ const SETTINGS_TABS = [
 
 export default function SystemSettings() {
     const toast = useToast();
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('ATTENDANCE');
     const [isSaving, setIsSaving] = useState(false);
     const [policy, setPolicy] = useState(DEFAULT_SYSTEM_POLICY);
@@ -251,6 +253,15 @@ export default function SystemSettings() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={ShieldCheck}
+                        onClick={() => navigate('/admin/sessions')}
+                    >
+                        <span className="font-bengali">লগইন সেশন ও সিকিউরিটি</span>
+                    </Button>
+
                     <Button
                         variant="outline"
                         size="sm"

@@ -21,6 +21,7 @@ const TeacherProfileDossier = lazy(() => import('@pages/admin/TeacherProfileDoss
 const AttendanceManagement = lazy(() => import('@pages/admin/AttendanceManagement'));
 const PayrollManagement = lazy(() => import('@pages/admin/PayrollManagement'));
 const SystemSettings = lazy(() => import('@pages/admin/SystemSettings'));
+const SessionManagement = lazy(() => import('@pages/admin/SessionManagement'));
 const TeacherDashboardView = lazy(() =>
     import('@pages/teacher/TeacherPortalSuite').then((module) => ({ default: module.TeacherDashboardView }))
 );
@@ -170,6 +171,17 @@ function AppRoutes() {
                     <ProtectedRoute allowedRoles={[SYSTEM_ROLES.SUPER_ADMIN, SYSTEM_ROLES.ADMIN]}>
                         <AppShell>
                             <SystemSettings />
+                        </AppShell>
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/admin/sessions"
+                element={
+                    <ProtectedRoute allowedRoles={[SYSTEM_ROLES.SUPER_ADMIN, SYSTEM_ROLES.ADMIN]}>
+                        <AppShell>
+                            <SessionManagement />
                         </AppShell>
                     </ProtectedRoute>
                 }

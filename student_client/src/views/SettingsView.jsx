@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   Shield,
+  ShieldCheck,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -28,6 +29,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { extractApiErrorMessage } from '../services/axiosClient';
 import { studentApi, systemSettingsApi } from '../services/studentApiService';
+import AdminSessionSecurity from './AdminSessionSecurity';
 
 const WEEKDAYS = [
   { day: 6, short: 'শনি', full: 'শনিবার' },
@@ -562,6 +564,13 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
       sub: 'মেইনটেন্যান্স ও রোল ম্যাট্রিক্স',
       icon: Shield,
       color: 'text-indigo-500'
+    },
+    {
+      id: 'sessions',
+      label: 'লগইন সেশন ও ডিভাইস',
+      sub: 'লগইন হিস্টরি ও রিমোট লগআউট',
+      icon: ShieldCheck,
+      color: 'text-rose-500'
     },
     {
       id: 'recycle_bin',
@@ -1690,6 +1699,10 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
                 </div>
               )}
             {/* ==================== 7. RECYCLE BIN (DELETED STUDENTS) ==================== */}
+              {activeSection === 'sessions' && (
+                <AdminSessionSecurity showToast={showToast} />
+              )}
+
               {activeSection === 'recycle_bin' && (
                 <div className="bg-white rounded-[28px] p-5 lg:p-7 shadow-[0_8px_30px_rgba(6,13,31,0.055)] border border-slate-200/70 space-y-5">
                   <SectionHeader

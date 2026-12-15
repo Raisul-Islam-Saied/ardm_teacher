@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const Teacher = require('../models/Teacher');
+const AuthSession = require('../models/AuthSession');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -26,6 +27,25 @@ const protect = asyncHandler(async (req, res, next) => {
     }
     if (currentUser.isPasswordChangedAfterTokenIssued(decoded.iat)) {
         throw new ApiError(401, 'সম্প্রতি আপনার পাসওয়ার্ড পরিবর্তন করা হয়েছে! অনুগ্রহ করে নতুন করে লগইন করুন।');
+    }
+
+    if (decoded.sid) {
+        const session = await AuthSession.findOne({
+            sessionId: decoded.sid,
+            user: currentUser._id,
+            status: 'active'
+        }).select('+status');
+        if (!session) {
+            throw new ApiError(401, 'এই সেশনটি লগআউট করা হয়েছে বা আর বৈধ নয়!');
+        }
+        if (session.expiresAt <= new Date()) {
+            session.status = 'expired';
+            await session.save({ validateBeforeSave: false });
+            throw new ApiError(401, 'আপনার সেশনের মেয়াদ শেষ হয়েছে! আবার লগইন করুন।');
+        }
+        session.lastSeenAt = new Date();
+        await session.save({ validateBeforeSave: false });
+        req.authSessionId = decoded.sid;
     }
 
     req.user = currentUser;

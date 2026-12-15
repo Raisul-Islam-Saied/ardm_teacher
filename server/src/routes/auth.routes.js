@@ -8,9 +8,16 @@ const {
     getMe,
     changePassword,
     requestPasswordReset,
-    resetPassword
+    resetPassword,
+    getMySessions,
+    revokeMySession,
+    revokeMyOtherSessions,
+    getUserSessions,
+    revokeUserAllSessions,
+    revokeAdminSession
 } = require('../controllers/auth.controller');
-const { protect } = require('../middlewares/auth.middleware');
+const { protect, restrictTo } = require('../middlewares/auth.middleware');
+const { ROLES } = require('../constants/system.constants');
 const validateRequest = require('../middlewares/validate.middleware');
 const { createTeacherValidator } = require('../validators/teacher.validator');
 const {
@@ -53,5 +60,11 @@ router.post(
 router.post('/logout', protect, logout);
 router.get('/me', protect, getMe);
 router.patch('/change-password', protect, changePasswordValidationRules, validateRequest, changePassword);
+router.get('/sessions', protect, getMySessions);
+router.delete('/sessions/:sessionId', protect, revokeMySession);
+router.post('/sessions/revoke-others', protect, revokeMyOtherSessions);
+router.get('/users/:userId/sessions', protect, restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getUserSessions);
+router.post('/users/:userId/sessions/revoke-all', protect, restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), revokeUserAllSessions);
+router.delete('/admin/sessions/:sessionId', protect, restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), revokeAdminSession);
 
 module.exports = router;

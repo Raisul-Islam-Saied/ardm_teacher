@@ -83,6 +83,21 @@ export const authApi = {
         return res.data;
     },
 
+    async getUserSessions(userId) {
+        const res = await axiosClient.get(`/auth/users/${encodeURIComponent(userId)}/sessions`);
+        return res.data?.data || res.data || {};
+    },
+
+    async revokeUserSessions(userId) {
+        const res = await axiosClient.post(`/auth/users/${encodeURIComponent(userId)}/sessions/revoke-all`);
+        return res.data;
+    },
+
+    async revokeSession(sessionId) {
+        const res = await axiosClient.delete(`/auth/admin/sessions/${encodeURIComponent(sessionId)}`);
+        return res.data;
+    },
+
     async logout() {
         try {
             await axiosClient.post('/auth/logout');

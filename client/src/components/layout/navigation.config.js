@@ -13,7 +13,8 @@ import {
     CalendarCheck2,
     Receipt,
     IdCard,
-    FileSpreadsheet
+    FileSpreadsheet,
+    ShieldCheck
 } from 'lucide-react';
 
 export const ADMIN_NAV_ITEMS = Object.freeze([
@@ -62,6 +63,16 @@ export const ADMIN_NAV_ITEMS = Object.freeze([
         icon: Banknote,
         badge: '2.0 Quota',
         mobileTab: true
+    },
+    {
+        key: 'admin-sessions',
+        path: '/admin/sessions',
+        labelBng: 'লগইন সেশন ও সিকিউরিটি',
+        labelEng: 'Login Sessions',
+        icon: ShieldCheck,
+        badge: 'Security',
+        badgeVariant: 'gold',
+        mobileTab: false
     },
     {
         key: 'admin-settings',
