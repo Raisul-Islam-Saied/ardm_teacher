@@ -1518,40 +1518,13 @@ if (!isPublished && !canBypassTimer) {
     setMeritListExamInfo({ examName: firstInfo.examName, year: firstInfo.year });
 
     try {
-      const currentSheets = await Promise.all(targetExams.map(async (exam) => ({
-        exam,
-        info: parseSheetName(exam.sheetName),
-        data: Array.isArray(exam.data) ? exam.data : await loadMeritSheet(exam.sheetName)
-      })));
-
-      const sheetsWithPrevious = await Promise.all(currentSheets.map(async ({ exam, info, data }) => {
-        const previousExam = publishedExams
-          .filter((candidate) => {
-            const candidateInfo = parseSheetName(candidate.sheetName);
-            return normalizeClassKey(candidateInfo.className) === normalizeClassKey(info.className)
-              && candidateInfo.timestamp
-              && info.timestamp
-              && candidateInfo.timestamp < info.timestamp
-              && (candidateInfo.examName !== info.examName || candidateInfo.year !== info.year);
-          })
-          .sort((first, second) =>
-            (parseSheetName(second.sheetName).timestamp || 0) - (parseSheetName(first.sheetName).timestamp || 0)
-          )[0];
-
-        if (!previousExam) {
-          return { sheetName: exam.sheetName, className: info.className, data, previousData: [] };
-        }
-
-        try {
-          const previousData = await loadMeritSheet(previousExam.sheetName);
-          return { sheetName: exam.sheetName, className: info.className, data, previousData };
-        } catch (error) {
-          console.warn('আগের পরীক্ষার রোল পাওয়া যায়নি:', error);
-          return { sheetName: exam.sheetName, className: info.className, data, previousData: [] };
-        }
+      const sheets = await Promise.all(targetExams.map(async (exam) => {
+        const info = parseSheetName(exam.sheetName);
+        const data = Array.isArray(exam.data) ? exam.data : await loadMeritSheet(exam.sheetName);
+        return { sheetName: exam.sheetName, className: info.className, data };
       }));
 
-      setMeritListSheets(sheetsWithPrevious);
+      setMeritListSheets(sheets);
     } catch (error) {
       closeMeritList();
       showToast(error.message || 'মেধাতালিকার ডাটা লোড করা যায়নি', 'error');

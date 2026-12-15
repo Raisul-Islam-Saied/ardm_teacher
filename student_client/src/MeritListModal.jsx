@@ -2,20 +2,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Loader2, Printer, Settings2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
-const STORAGE_KEY = 'ardm-merit-list-columns-v2';
+const STORAGE_KEY = 'ardm-merit-list-columns-v3';
+const PREVIOUS_STORAGE_KEY = 'ardm-merit-list-columns-v2';
 const LEGACY_STORAGE_KEY = 'ardm-merit-list-columns-v1';
 const PRINT_STORAGE_KEY = 'ardm-merit-list-print-v1';
 const DEFAULT_PRINT_SETTINGS = {
   orientation: 'portrait',
   margins: 'institutional',
   separateClassPages: true,
-  textSize: 'normal'
+  textSize: 'normal',
+  showMeritForAllFail: false
 };
 
 const DEFAULT_COLUMNS = [
   { key: 'serial', label: 'সিরিয়াল', enabled: true },
   { key: 'name', label: 'শিক্ষার্থীর নাম', enabled: true },
-  { key: 'nameEn', label: 'Name (English)', enabled: false },
+  { key: 'studentRoll', label: 'রোল', enabled: true },
+  { key: 'nameEn', label: 'Name (English)', enabled: true },
   { key: 'previousRoll', label: 'পূর্বের রোল', enabled: true },
   { key: 'roll', label: 'বর্তমান রোল', enabled: true },
   { key: 'id', label: 'আইডি', enabled: false },
@@ -31,8 +34,20 @@ const DEFAULT_COLUMNS = [
   { key: 'status', label: 'ফলাফল', enabled: false }
 ];
 const NUMERIC_COLUMN_KEYS = new Set([
-  'serial', 'previousRoll', 'roll', 'id', 'idEn', 'totalMarks', 'average',
+  'serial', 'studentRoll', 'previousRoll', 'roll', 'id', 'idEn', 'totalMarks', 'average',
   'fullMarks', 'highestMark', 'totalGp', 'gpa', 'merit'
+]);
+const NON_SUBJECT_HEADERS = new Set([
+  'sl', 'serial', 'id', 'studentid', 'studentcode', 'name', 'namebn', 'nameen',
+  'nameenglish', 'studentname', 'studentnamebn', 'studentnamebangla',
+  'studentnameen', 'studentnameenglish', 'roll', 'studentroll',
+  'previousroll', 'prevroll', 'oldroll', 'currentroll', 'class', 'classname',
+  'section', 'gender', 'totalmarks', 'total', 'average', 'average%', 'avg',
+  'fullmarks', 'fullmark', 'highestmark', 'highest', 'totalgp',
+  'totalgradepoint', 'gpa', 'grade', 'meritposition', 'merit', 'status',
+  'আইডি', 'শিক্ষার্থীরনাম', 'বাংলানাম', 'পূর্বেররোল', 'পূবেররোল',
+  'বর্তমানরোল', 'শ্রেণি', 'মোটনম্বর', 'গড়নম্বর', 'গ্রেড', 'মেধাস্থান',
+  'ফলাফল'
 ]);
 
 const CLASS_LABELS = {
@@ -48,6 +63,21 @@ const CLASS_LABELS = {
   'Class Eight': '৮ম',
   'Class Nine': '৯ম',
   'Class Ten': '১০ম'
+};
+
+const PRINT_CLASS_LABELS = {
+  Play: 'প্লে শ্রেণি',
+  Nursery: 'নার্সারি শ্রেণি',
+  'Class One': 'ইবতেদায়ি প্রথম শ্রেণি',
+  'Class Two': 'ইবতেদায়ি দ্বিতীয় শ্রেণি',
+  'Class Three': 'ইবতেদায়ি তৃতীয় শ্রেণি',
+  'Class Four': 'ইবতেদায়ি চতুর্থ শ্রেণি',
+  'Class Five': 'ইবতেদায়ি পঞ্চম শ্রেণি',
+  'Class Six': 'দাখিল ষষ্ঠ শ্রেণি',
+  'Class Seven': 'দাখিল সপ্তম শ্রেণি',
+  'Class Eight': 'দাখিল অষ্টম শ্রেণি',
+  'Class Nine': 'দাখিল নবম শ্রেণি',
+  'Class Ten': 'দাখিল দশম শ্রেণি'
 };
 
 const normalizeHeader = (value) => String(value ?? '')
@@ -88,18 +118,13 @@ const formatStatus = (value) => {
   return status || '-';
 };
 
-const getStudentKey = (row, headers) => {
-  const id = getCell(row, headers, ['id', 'student id', 'studentcode', 'আইডি']);
-  if (String(id).trim()) return `id:${String(id).trim().toLowerCase()}`;
-  const name = getCell(row, headers, ['namebn', 'student name bangla', 'student name bn', 'শিক্ষার্থীর নাম']);
-  return String(name).trim() ? `name:${String(name).trim().toLowerCase()}` : '';
-};
-
 function readSavedColumns() {
   try {
     const currentStored = window.localStorage.getItem(STORAGE_KEY);
-    const isLegacySettings = !currentStored;
-    const stored = currentStored || window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    const previousStored = window.localStorage.getItem(PREVIOUS_STORAGE_KEY);
+    const legacyStored = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    const isMigratingSettings = !currentStored;
+    const stored = currentStored || previousStored || legacyStored;
     if (!stored) return DEFAULT_COLUMNS;
     const saved = JSON.parse(stored);
     if (!Array.isArray(saved)) return DEFAULT_COLUMNS;
@@ -108,7 +133,8 @@ function readSavedColumns() {
       .filter((item) => DEFAULT_COLUMNS.some((column) => column.key === item?.key))
       .map((item) => {
         const base = DEFAULT_COLUMNS.find((column) => column.key === item.key);
-        return { ...base, enabled: Boolean(item.enabled) };
+        const shouldEnableEnglishName = isMigratingSettings && item.key === 'nameEn';
+        return { ...base, enabled: shouldEnableEnglishName || Boolean(item.enabled) };
       });
     DEFAULT_COLUMNS.forEach((column, index) => {
       if (savedByKey.has(column.key)) return;
@@ -120,7 +146,7 @@ function readSavedColumns() {
         : ordered.length;
       ordered.splice(insertionIndex, 0, column);
     });
-    if (isLegacySettings) {
+    if (legacyStored && !currentStored && !previousStored) {
       const nameEnIndex = ordered.findIndex((column) => column.key === 'nameEn');
       const nameIndex = ordered.findIndex((column) => column.key === 'name');
       if (nameEnIndex !== -1 && nameIndex !== -1 && nameEnIndex !== nameIndex + 1) {
@@ -142,7 +168,8 @@ function readPrintSettings() {
       orientation: saved?.orientation === 'landscape' ? 'landscape' : 'portrait',
       margins: saved?.margins === 'compact' ? 'compact' : 'institutional',
       separateClassPages: saved?.separateClassPages !== false,
-      textSize: ['sm', 'normal', 'big', 'extraBig'].includes(saved?.textSize) ? saved.textSize : 'normal'
+      textSize: ['sm', 'normal', 'big', 'extraBig'].includes(saved?.textSize) ? saved.textSize : 'normal',
+      showMeritForAllFail: saved?.showMeritForAllFail === true
     };
   } catch (error) {
     console.warn('মেধাতালিকার পেজ সেটিংস পড়া যায়নি:', error);
@@ -206,15 +233,16 @@ export default function MeritListModal({
   const classRows = useMemo(() => sheets.map((sheet) => {
     const data = Array.isArray(sheet.data) ? sheet.data : [];
     const headers = data[0] || [];
-    const previousData = Array.isArray(sheet.previousData) ? sheet.previousData : [];
-    const previousHeaders = previousData[0] || [];
-    const previousRolls = new Map();
-    previousData.slice(1).forEach((row) => {
-      const key = getStudentKey(row, previousHeaders);
-      if (key) previousRolls.set(key, getCell(row, previousHeaders, ['roll', 'current roll', 'বর্তমান রোল']));
-    });
+    const subjectColumns = headers
+      .map((header, index) => {
+        const normalizedHeader = normalizeHeader(header);
+        if (!normalizedHeader || NON_SUBJECT_HEADERS.has(normalizedHeader)) return null;
+        const fullMarks = String(header).match(/\[(\d+(?:\.\d+)?)\]/);
+        return { index, fullMarks: Number(fullMarks?.[1]) || 100 };
+      })
+      .filter(Boolean);
 
-    const records = data.slice(1)
+    const rankedRecords = data.slice(1)
       .filter((row) => row.some((cell) => String(cell ?? '').trim()))
       .map((row, index) => {
         const id = getCell(row, headers, ['id', 'student id', 'studentcode', 'আইডি']);
@@ -222,8 +250,7 @@ export default function MeritListModal({
           || getCell(row, headers, ['name', 'nameen', 'student name english', 'student name en'])
           || 'নাম নেই';
         const nameEn = getCell(row, headers, ['name', 'nameen', 'student name english', 'student name en']);
-        const roll = getCell(row, headers, ['roll', 'current roll', 'বর্তমান রোল']);
-        const key = getStudentKey(row, headers);
+        const studentRoll = getCell(row, headers, ['roll', 'student roll', 'রোল']) || '-';
         const totalMarks = getCell(row, headers, ['total marks', 'total']);
         const average = getCell(row, headers, ['average (%)', 'average', 'avg']);
         const fullMarks = getCell(row, headers, ['full marks', 'fullmark']);
@@ -232,18 +259,26 @@ export default function MeritListModal({
         const gpa = getCell(row, headers, ['gpa']);
         const grade = getCell(row, headers, ['grade']);
         const status = getCell(row, headers, ['status']);
-        const previousRoll = getCell(row, headers, ['previous roll', 'prev roll', 'old roll', 'পূর্বের রোল', 'পূবের রোল'])
-          || previousRolls.get(key)
-          || '-';
-        const rankValue = getCell(row, headers, ['merit position', 'merit', 'মেধা স্থান']);
+        const rankValue = getCell(row, headers, [
+          'merit position', 'merit', 'মেধা স্থান', 'current roll', 'বর্তমান রোল'
+        ]);
+        const hasMarks = subjectColumns.some(({ index }) => numericValue(row[index]) > 0);
+        const allSubjectsFailed = subjectColumns.length > 0
+          && hasMarks
+          && !String(status).toLowerCase().includes('absent')
+          && subjectColumns.every(({ index, fullMarks }) => {
+            const subjectMark = String(row[index] ?? '').trim();
+            if (!subjectMark || /^(a|abs|absent)$/i.test(subjectMark)) return false;
+            return fullMarks > 0 && numericValue(subjectMark) / fullMarks * 100 < 33;
+          });
         return {
           originalIndex: index,
           id,
           idEn: id,
           name,
           nameEn,
-          roll,
-          previousRoll,
+          studentRoll,
+          previousRoll: studentRoll,
           totalMarks,
           average,
           fullMarks,
@@ -252,6 +287,7 @@ export default function MeritListModal({
           gpa,
           grade,
           status,
+          allSubjectsFailed,
           importedMerit: rankValue
         };
       })
@@ -264,13 +300,31 @@ export default function MeritListModal({
         return numericValue(second.totalMarks) - numericValue(first.totalMarks)
           || numericValue(second.average) - numericValue(first.average)
           || numericValue(second.gpa) - numericValue(first.gpa)
-          || numericValue(first.roll) - numericValue(second.roll)
+          || numericValue(first.studentRoll) - numericValue(second.studentRoll)
           || first.originalIndex - second.originalIndex;
       })
       .map((record, index) => ({
         ...record,
+        roll: numericValue(record.importedMerit) > 0 ? record.importedMerit : index + 1,
         merit: numericValue(record.importedMerit) > 0 ? record.importedMerit : index + 1
       }));
+    const records = rankedRecords.sort((first, second) => {
+      const firstRoll = toEnglishDigits(first.studentRoll).trim();
+      const secondRoll = toEnglishDigits(second.studentRoll).trim();
+      const firstNumber = firstRoll && Number.isFinite(Number(firstRoll)) ? Number(firstRoll) : null;
+      const secondNumber = secondRoll && Number.isFinite(Number(secondRoll)) ? Number(secondRoll) : null;
+      const firstHasRoll = Boolean(firstRoll && firstRoll !== '-');
+      const secondHasRoll = Boolean(secondRoll && secondRoll !== '-');
+      if (firstNumber !== null && secondNumber !== null && firstNumber !== secondNumber) {
+        return firstNumber - secondNumber;
+      }
+      if (firstHasRoll && !secondHasRoll) return -1;
+      if (!firstHasRoll && secondHasRoll) return 1;
+      if (firstHasRoll && secondHasRoll && firstRoll !== secondRoll) {
+        return firstRoll.localeCompare(secondRoll, undefined, { numeric: true, sensitivity: 'base' });
+      }
+      return first.originalIndex - second.originalIndex;
+    });
 
     return { ...sheet, records };
   }), [sheets]);
@@ -284,6 +338,8 @@ export default function MeritListModal({
   const enabledColumns = columns.filter((column) => column.enabled);
   const previewSheet = visibleSheets[0];
   const displayExamName = examName || 'পরীক্ষা';
+  const examNameForTitle = displayExamName.replace(/পরীক্ষা(?=\s|$)/, 'পরীক্ষার');
+  const meritExamTitle = `${examNameForTitle} মেধাতালিকা${year ? ` - ${toBanglaDigits(year)}` : ''}`;
   const screenFontSizes = { sm: '10px', normal: '12px', big: '14px', extraBig: '16px' };
   const printFontSizes = { sm: '7pt', normal: '9pt', big: '11pt', extraBig: '13pt' };
   const pageMargins = printSettings.margins === 'institutional'
@@ -311,33 +367,39 @@ export default function MeritListModal({
     if (!enabledColumns.length) return;
     setPrintClass(scope);
     window.setTimeout(() => {
-      const originalTitle = document.title;
-      const scopeLabel = scope === 'all'
-        ? 'সব-শ্রেণি'
-        : (CLASS_LABELS[scope] || String(scope));
-      const printTitle = [
-        madrasaName,
-        displayExamName,
-        String(year),
-        scopeLabel,
-        'মেধাতালিকা'
-      ]
-        .filter(Boolean)
-        .join('-')
-        .replace(/[\\/:*?"<>|]+/g, '-')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const startPrint = () => {
+        const originalTitle = document.title;
+        const scopeLabel = scope === 'all'
+          ? 'সব-শ্রেণি'
+          : (CLASS_LABELS[scope] || String(scope));
+        const printTitle = [
+          madrasaName,
+          meritExamTitle,
+          scopeLabel
+        ]
+          .filter(Boolean)
+          .join('-')
+          .replace(/[\\/:*?"<>|]+/g, '-')
+          .replace(/\s+/g, ' ')
+          .trim();
 
-      document.title = printTitle;
-      document.body.dataset.meritPrint = 'true';
-      const cleanup = () => {
-        delete document.body.dataset.meritPrint;
-        document.title = originalTitle;
-        window.removeEventListener('afterprint', cleanup);
+        document.title = printTitle;
+        document.body.dataset.meritPrint = 'true';
+        const cleanup = () => {
+          delete document.body.dataset.meritPrint;
+          document.title = originalTitle;
+          window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        window.print();
+        window.setTimeout(cleanup, 1500);
       };
-      window.addEventListener('afterprint', cleanup);
-      window.print();
-      window.setTimeout(cleanup, 1500);
+
+      if (document.fonts?.ready) {
+        document.fonts.ready.then(startPrint);
+      } else {
+        startPrint();
+      }
     }, 0);
   };
 
@@ -349,9 +411,12 @@ export default function MeritListModal({
     const values = {
       serial: toBanglaDigits(index + 1),
       name: record.name,
+      studentRoll: toBanglaDigits(record.studentRoll || '-'),
       nameEn: record.nameEn || '-',
       previousRoll: toBanglaDigits(record.previousRoll || '-'),
-      roll: toBanglaDigits(record.roll || '-'),
+      roll: record.allSubjectsFailed && !printSettings.showMeritForAllFail
+        ? '--'
+        : toBanglaDigits(record.roll || '-'),
       id: toBanglaDigits(record.id || '-'),
       idEn: toEnglishDigits(record.id || '-'),
       totalMarks: record.totalMarks !== '' ? toBanglaDigits(record.totalMarks) : '-',
@@ -361,7 +426,9 @@ export default function MeritListModal({
       totalGp: record.totalGp !== '' ? toBanglaDigits(record.totalGp) : '-',
       gpa: record.gpa !== '' ? toBanglaDigits(record.gpa) : '-',
       grade: record.grade || '-',
-      merit: toBanglaDigits(record.merit),
+      merit: record.allSubjectsFailed && !printSettings.showMeritForAllFail
+        ? '--'
+        : toBanglaDigits(record.merit),
       status: formatStatus(record.status)
     };
     return values[key] ?? '-';
@@ -391,7 +458,7 @@ export default function MeritListModal({
             min-height: ${printSettings.orientation === 'portrait' ? '185mm' : '125mm'};
             color: #000 !important;
             background: #fff !important;
-            font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+            font-family: 'Hind Siliguri', sans-serif !important;
             page-break-after: ${classPageBreak};
             break-after: ${classPageBreak};
           }
@@ -410,6 +477,12 @@ export default function MeritListModal({
           .merit-print-page td { font-weight: 700 !important; }
           .merit-print-page td[data-numeric="true"] { font-weight: 700 !important; font-variant-numeric: lining-nums; }
           .merit-print-page td[data-column="idEn"] { font-family: Arial, sans-serif !important; }
+          .merit-print-header,
+          .merit-print-school,
+          .merit-print-exam,
+          .merit-print-class {
+            font-family: 'Hind Siliguri', sans-serif !important;
+          }
           .merit-print-header { text-align: center; margin-bottom: 12px; }
           .merit-print-school { font-size: 19pt; font-weight: 900; }
           .merit-print-exam { margin-top: 3px; font-size: 13pt; font-weight: 700; }
@@ -437,9 +510,7 @@ export default function MeritListModal({
               <h2 id="merit-modal-title" className="truncate text-base font-black text-slate-900 sm:text-xl">
                 মেধাতালিকা তৈরি করুন
               </h2>
-              <p className="truncate text-[11px] font-semibold text-slate-500 sm:text-xs">
-                {displayExamName} · {toBanglaDigits(year)}
-              </p>
+              <p className="truncate text-[11px] font-semibold text-slate-500 sm:text-xs">{meritExamTitle}</p>
             </div>
             <button type="button" aria-label="বন্ধ করুন" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200">
               <X size={19} />
@@ -503,6 +574,16 @@ export default function MeritListModal({
                 />
                 প্রতিটি শ্রেণি নতুন পৃষ্ঠায়
               </label>
+              <p className="mb-1 text-[10px] font-bold text-slate-500">সব বিষয়ে ফেল করলে</p>
+              <label className="mb-3 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[10px] font-bold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={printSettings.showMeritForAllFail}
+                  onChange={(event) => updatePrintSetting('showMeritForAllFail', event.target.checked)}
+                  className="accent-slate-800"
+                />
+                বর্তমান রোল (মেধাক্রম) দেখান
+              </label>
               <label className="mb-3 block text-[10px] font-bold text-slate-500">
                 লেখার আকার
                 <select
@@ -556,8 +637,8 @@ export default function MeritListModal({
                 <div className="mx-auto max-w-5xl bg-white p-3 shadow-sm sm:p-6">
                   <div className="mb-4 border-b-2 border-slate-900 pb-3 text-center text-slate-950">
                     <h3 className="text-lg font-black sm:text-2xl">{madrasaName}</h3>
-                    <p className="mt-1 text-sm font-bold">{displayExamName} · {toBanglaDigits(year)}</p>
-                    <p className="text-sm font-bold">{CLASS_LABELS[previewSheet.className] || previewSheet.className} শ্রেণির মেধাতালিকা</p>
+                    <p className="mt-1 text-sm font-bold">{meritExamTitle}</p>
+                    <p className="text-sm font-bold">{PRINT_CLASS_LABELS[previewSheet.className] || previewSheet.className}</p>
                   </div>
                   <div className="overflow-x-auto">
                     <table
@@ -572,7 +653,7 @@ export default function MeritListModal({
                       </thead>
                       <tbody>
                         {previewSheet.records.map((record, index) => (
-                          <tr key={`${record.id || record.roll}-${index}`} className="odd:bg-white even:bg-slate-50">
+                          <tr key={`${record.id || record.studentRoll}-${index}`} className="odd:bg-white even:bg-slate-50">
                             {enabledColumns.map((column) => (
                               <td
                                 key={column.key}
@@ -606,8 +687,8 @@ export default function MeritListModal({
           <section key={sheet.sheetName} className="merit-print-page">
             <header className="merit-print-header">
               <div className="merit-print-school">{madrasaName}</div>
-              <div className="merit-print-exam">{displayExamName} · {toBanglaDigits(year)}</div>
-              <div className="merit-print-class">{CLASS_LABELS[sheet.className] || sheet.className} শ্রেণির মেধাতালিকা</div>
+              <div className="merit-print-exam">{meritExamTitle}</div>
+              <div className="merit-print-class">{PRINT_CLASS_LABELS[sheet.className] || sheet.className}</div>
             </header>
             <table>
               <thead>
@@ -615,7 +696,7 @@ export default function MeritListModal({
               </thead>
               <tbody>
                 {sheet.records.map((record, index) => (
-                  <tr key={`${record.id || record.roll}-${index}`}>
+                  <tr key={`${record.id || record.studentRoll}-${index}`}>
                     {enabledColumns.map((column) => (
                       <td
                         key={column.key}

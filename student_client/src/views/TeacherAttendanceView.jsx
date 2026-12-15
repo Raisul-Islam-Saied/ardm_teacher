@@ -8,6 +8,7 @@
     CheckCheck,
     CheckCircle2,
     ChevronLeft,
+    ChevronRight,
     Clock,
     Edit3,
     FileUp,
@@ -31,6 +32,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { extractApiErrorMessage } from '../services/axiosClient';
 import { teacherAttendanceApi, teacherPortalApi } from '../services/studentApiService';
+import { shiftIsoDateByDays } from '../utils/dateUtils';
 import TeacherAttendancePrintStudio from './attendance/TeacherAttendancePrintStudio';
 
 const MONTHS_BN = [
@@ -750,7 +752,7 @@ const TeacherAttendanceView = ({ currentUser, onBack, showToast }) => {
 
       {/* ==================== STICKY TOP COMMAND HEADER ==================== */}
       <header className="teacher-board-no-print sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_4px_24px_rgba(6,13,31,0.05)]">
-        <div className="max-w-7xl mx-auto px-4 lg:px-8 h-16 lg:h-[74px] flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 py-2 lg:px-8 min-h-16 lg:h-[74px] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -774,7 +776,7 @@ const TeacherAttendanceView = ({ currentUser, onBack, showToast }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="w-full sm:w-auto flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setLiveEnabled((v) => !v)}
@@ -797,12 +799,30 @@ const TeacherAttendanceView = ({ currentUser, onBack, showToast }) => {
               <span className="hidden sm:inline">{liveEnabled ? 'LIVE' : 'PAUSED'}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setDate((currentDate) => shiftIsoDateByDays(currentDate, -1))}
+              aria-label="আগের দিনের শিক্ষক হাজিরা"
+              title="আগের দিন"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition"
+            >
+              <ChevronLeft size={17} />
+            </button>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-black text-slate-800 outline-none focus:bg-white focus:border-[#060D1F]"
+              className="w-[132px] sm:w-auto px-2 sm:px-3 py-2 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-black text-slate-800 outline-none focus:bg-white focus:border-[#060D1F]"
             />
+            <button
+              type="button"
+              onClick={() => setDate((currentDate) => shiftIsoDateByDays(currentDate, 1))}
+              aria-label="পরের দিনের শিক্ষক হাজিরা"
+              title="পরের দিন"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition"
+            >
+              <ChevronRight size={17} />
+            </button>
 
             <button
               type="button"
@@ -992,7 +1012,7 @@ const TeacherAttendanceView = ({ currentUser, onBack, showToast }) => {
                             )}
                           </div>
                           <p className="text-[11px] font-bold text-slate-500 mt-0.5 truncate">
-                            {t.designationBng || t.designation || 'শিক্ষক'} · সময়:{' '}
+                            সময়:{' '}
                             <span className="text-slate-700">{row.inTime24 || formatPunchTime(row.punchTime)}</span>
                           </p>
                           <p className="text-[10px] font-bold text-slate-400 mt-0.5">
