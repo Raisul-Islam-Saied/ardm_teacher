@@ -20,6 +20,15 @@ client/.env
 setup_step*.js
 fix_*.js
 
+# Mobile release signing
+student_client_mobile/android/
+student_client_mobile/android/keystore.properties
+student_client_mobile/android/app/*.keystore
+student_client_mobile/android/app/*.jks
+student_client_mobile/.claude/
+student_client_mobile/AGENTS.md
+/ARDM-release.apk
+
 # Logs & OS files
 npm-debug.log*
 .DS_Store

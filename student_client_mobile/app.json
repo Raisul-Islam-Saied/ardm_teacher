@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "ARDM",
+    "slug": "ardm-student-client",
+    "version": "1.0.0",
+    "scheme": "ardmstudentclient",
+    "orientation": "portrait",
+    "icon": "./assets/ardm-app-icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ardm.studentclient",
+      "infoPlist": {
+        "NSCameraUsageDescription": "পোর্টালে ছবি ক্যাপচার বা আপলোড করতে ক্যামেরা প্রয়োজন।",
+        "NSMicrophoneUsageDescription": "পোর্টালের স্পিকার/ভিডিও এবং অডিও ফিচারের জন্য মাইক্রোফোন প্রয়োজন।",
+        "NSPhotoLibraryUsageDescription": "ফাইল ও ছবি পোর্টালে আপলোড করতে Photo Library ব্যবহার করা হবে।",
+        "NSPhotoLibraryAddUsageDescription": "পোর্টাল থেকে ডাউনলোড করা ছবি সংগ্রহে সংরক্ষণ করতে হবে।",
+        "NSLocationWhenInUseUsageDescription": "পোর্টালের লোকেশনভিত্তিক ফিচারের জন্য এই অনুমতি প্রয়োজন।"
+      }
+    },
+    "android": {
+      "package": "com.ardm.studentclient",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#0E3B2E",
+        "foregroundImage": "./assets/ardm-adaptive-icon.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sharing"
+    ]
+  }
+}

@@ -1,0 +1,498 @@
+import { StatusBar } from 'expo-status-bar';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Network from 'expo-network';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import WebView from 'react-native-webview';
+
+const DEFAULT_PORTAL_URL = 'https://ardm.netlify.app';
+
+const PRINT_BRIDGE = `
+(function () {
+  function sendPrint(target) {
+    try {
+      var doc = target.document;
+      var waitForFonts = doc.fonts && doc.fonts.ready
+        ? doc.fonts.ready
+        : Promise.resolve();
+      var images = Array.prototype.slice.call(doc.images || []);
+      var waitForImages = Promise.all(
+        images.map(function (image) {
+          if (image.complete && image.naturalWidth > 0) return Promise.resolve();
+          return new Promise(function (resolve) {
+            image.addEventListener('load', resolve, { once: true });
+            image.addEventListener('error', resolve, { once: true });
+          });
+        })
+      );
+      Promise.all([waitForFonts, waitForImages]).then(function () {
+        setTimeout(function () {
+          try {
+            var html = '<!doctype html>' + doc.documentElement.outerHTML;
+            window.ReactNativeWebView.postMessage(
+              JSON.stringify({ type: 'ardm-native-print', html: html })
+            );
+          } catch (_) {}
+        }, 500);
+      });
+    } catch (_) {}
+  }
+
+  function install(target) {
+    if (!target) return;
+    try {
+      target.print = function () { sendPrint(target); };
+    } catch (_) {}
+  }
+
+  install(window);
+
+  var originalOpen = window.open;
+  window.open = function (url) {
+    if (!url || url === '' || url === 'about:blank') {
+      var child = originalOpen.apply(window, arguments);
+      install(child);
+      return child;
+    }
+    window.ReactNativeWebView.postMessage(
+      JSON.stringify({ type: 'ardm-open-page', url: String(url) })
+    );
+    return null;
+  };
+
+  function watchFrame(frame) {
+    var applyFrame = function () {
+      try { install(frame.contentWindow); } catch (_) {}
+    };
+    frame.addEventListener('load', applyFrame);
+    applyFrame();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('iframe'), watchFrame);
+})();
+true;
+`;
+
+function getPortalConfig() {
+  const configuredUrl =
+    process.env.EXPO_PUBLIC_STUDENT_PORTAL_URL || DEFAULT_PORTAL_URL;
+
+  try {
+    const url = new URL(configuredUrl);
+    if (url.protocol !== 'https:') {
+      return { error: 'পোর্টাল URL অবশ্যই HTTPS হতে হবে।' };
+    }
+
+    return {
+      url: url.toString().replace(/\/$/, ''),
+      origin: url.origin,
+      error: null,
+    };
+  } catch {
+    return {
+      error: 'EXPO_PUBLIC_STUDENT_PORTAL_URL-এ একটি সঠিক HTTPS URL দিন।',
+    };
+  }
+}
+
+const portalConfig = getPortalConfig();
+
+export default function App() {
+  const webViewRef = useRef(null);
+  const lastPrintRef = useRef({ html: '', time: 0 });
+  const connectionStatusRef = useRef('checking');
+  const offlineTimerRef = useRef(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState('checking');
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const openExternalUrl = useCallback(async (url) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('লিংক খোলা যায়নি', 'এই লিংকটি খোলার জন্য কোনো অ্যাপ পাওয়া যায়নি।');
+    }
+  }, []);
+
+  const handleNavigationRequest = useCallback(
+    (request) => {
+      if (!request.url || request.url === 'about:blank') return true;
+
+      try {
+        const destination = new URL(request.url);
+        if (
+          destination.protocol === 'https:' &&
+          destination.origin === portalConfig.origin
+        ) {
+          return true;
+        }
+      } catch {
+        return false;
+      }
+
+      if (/^(https?:|mailto:|tel:)/i.test(request.url)) {
+        void openExternalUrl(request.url);
+      }
+      return false;
+    },
+    [openExternalUrl],
+  );
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (!canGoBack || !webViewRef.current) return false;
+        webViewRef.current.goBack();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [canGoBack]);
+
+  useEffect(() => {
+    const applyNetworkState = (state) => {
+      const isOffline =
+        state.isConnected === false ||
+        (state.isInternetReachable === false &&
+          state.type !== 'unknown');
+      const previousStatus = connectionStatusRef.current;
+
+      if (offlineTimerRef.current) {
+        clearTimeout(offlineTimerRef.current);
+        offlineTimerRef.current = null;
+      }
+
+      if (isOffline) {
+        offlineTimerRef.current = setTimeout(() => {
+          connectionStatusRef.current = 'offline';
+          setConnectionStatus('offline');
+        }, 700);
+        return;
+      }
+
+      connectionStatusRef.current = 'online';
+      setConnectionStatus('online');
+      if (previousStatus === 'offline') {
+        setLoadError('');
+        setReloadKey((key) => key + 1);
+      }
+    };
+
+    Network.getNetworkStateAsync().then(applyNetworkState).catch(() => {});
+    const subscription = Network.addNetworkStateListener(applyNetworkState);
+    return () => {
+      subscription.remove();
+      if (offlineTimerRef.current) {
+        clearTimeout(offlineTimerRef.current);
+      }
+    };
+  }, []);
+
+  const retryLoading = useCallback(async () => {
+    setIsRetrying(true);
+    try {
+      const state = await Network.getNetworkStateAsync();
+      const isOffline =
+        state.isConnected === false || state.isInternetReachable === false;
+      setConnectionStatus(isOffline ? 'offline' : 'online');
+      if (!isOffline) {
+        setLoadError('');
+        setReloadKey((key) => key + 1);
+      }
+    } finally {
+      setIsRetrying(false);
+    }
+  }, []);
+
+  const handleWebMessage = useCallback(async (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.nativeEvent.data);
+    } catch {
+      return;
+    }
+
+    if (message?.type !== 'ardm-native-print' || typeof message.html !== 'string') {
+      return;
+    }
+
+    const now = Date.now();
+    if (
+      lastPrintRef.current.html === message.html &&
+      now - lastPrintRef.current.time < 1200
+    ) {
+      return;
+    }
+    lastPrintRef.current = { html: message.html, time: now };
+
+    try {
+      await Print.printAsync({ html: message.html });
+    } catch (error) {
+      Alert.alert(
+        'প্রিন্ট করা যায়নি',
+        error?.message || 'ডিভাইসে প্রিন্ট সুবিধা পাওয়া যাচ্ছে না।',
+      );
+    }
+  }, []);
+
+  const handleFileDownload = useCallback(async (event) => {
+    const downloadUrl =
+      event?.nativeEvent?.downloadUrl || event?.nativeEvent?.uri;
+    if (!downloadUrl) return;
+
+    const suggestedFilename =
+      decodeURIComponent(
+        event?.nativeEvent?.suggestedFilename ||
+          downloadUrl.split('/').pop() ||
+          `ardm-${Date.now()}`,
+      ).replace(/[\\/:*?"<>|]/g, '_');
+
+    try {
+      const targetUri = `${FileSystem.cacheDirectory || ''}${suggestedFilename}`;
+      const result = await FileSystem.downloadAsync(downloadUrl, targetUri);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(result.uri, {
+          dialogTitle: 'ফাইল সংরক্ষণ করুন',
+        });
+      }
+    } catch (error) {
+      Alert.alert(
+        'ডাউনলোড ব্যর্থ',
+        error?.message || 'ফাইলটি ডাউনলোড করা যায়নি।',
+      );
+    }
+  }, []);
+
+  const showLoadError = (event) => {
+    const description = String(
+      event?.nativeEvent?.description || '',
+    ).toUpperCase();
+    if (
+      description.includes('ERR_INTERNET_DISCONNECTED') ||
+      description.includes('ERR_NETWORK_CHANGED') ||
+      description.includes('NET::ERR')
+    ) {
+      connectionStatusRef.current = 'offline';
+      setConnectionStatus('offline');
+      return;
+    }
+    setLoadError(
+      event?.nativeEvent?.description ||
+        'পোর্টাল লোড করতে সমস্যা হয়েছে।',
+    );
+  };
+
+  return (
+    <View style={styles.safeArea}>
+      <StatusBar style="dark" backgroundColor="#FFFFFF" />
+        {portalConfig.error ? (
+          <ErrorScreen message={portalConfig.error} />
+        ) : connectionStatus === 'offline' ? (
+          <OfflineScreen onRetry={retryLoading} isRetrying={isRetrying} />
+        ) : (
+          <View style={styles.container}>
+            <WebView
+              key={reloadKey}
+              ref={webViewRef}
+              source={{ uri: portalConfig.url }}
+              style={styles.webView}
+              javaScriptEnabled
+              domStorageEnabled
+              sharedCookiesEnabled
+              thirdPartyCookiesEnabled
+              cacheEnabled
+              allowsBackForwardNavigationGestures
+              pullToRefreshEnabled
+              setSupportMultipleWindows={false}
+              injectedJavaScriptBeforeContentLoaded={PRINT_BRIDGE}
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+              onShouldStartLoadWithRequest={handleNavigationRequest}
+              onMessage={handleWebMessage}
+              onNavigationStateChange={(state) => setCanGoBack(state.canGoBack)}
+              onFileDownload={handleFileDownload}
+              onLoadStart={() => setLoadError('')}
+              onError={showLoadError}
+              onHttpError={(event) => {
+                if (
+                  event.nativeEvent.isTopFrame !== false &&
+                  event.nativeEvent.statusCode >= 400
+                ) {
+                  showLoadError(event);
+                }
+              }}
+            />
+            {loadError ? (
+              <ErrorScreen message={loadError} onRetry={retryLoading} />
+            ) : null}
+          </View>
+        )}
+    </View>
+  );
+}
+
+function ErrorScreen({ message, onRetry }) {
+  return (
+    <View style={styles.errorScreen}>
+      <Text style={styles.errorTitle}>পোর্টালে সংযোগ করা যাচ্ছে না</Text>
+      <Text style={styles.errorMessage}>{message}</Text>
+      {onRetry ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onRetry}
+          style={({ pressed }) => [
+            styles.retryButton,
+            pressed && styles.retryButtonPressed,
+          ]}
+        >
+          <Text style={styles.retryText}>আবার চেষ্টা করুন</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function OfflineScreen({ onRetry, isRetrying }) {
+  return (
+    <View style={styles.offlineScreen}>
+      <View style={styles.offlineBrandMark}>
+        <Text style={styles.offlineBrandMarkText}>আ</Text>
+      </View>
+      <View style={styles.offlineContent}>
+        <Text style={styles.offlineTitle}>ইন্টারনেট সংযোগ নেই</Text>
+        <Text style={styles.offlineMessage}>
+          পোর্টাল ব্যবহার করতে ইন্টারনেট প্রয়োজন।
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isRetrying}
+          onPress={onRetry}
+          style={[styles.offlineRetryButton, isRetrying && styles.disabled]}
+        >
+          {isRetrying ? (
+            <ActivityIndicator color={COLORS.navy} />
+          ) : (
+            <Text style={styles.offlineRetryText}>আবার চেষ্টা করুন</Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const COLORS = {
+  navy: '#060D1F',
+  green: '#0E3B2E',
+  gold: '#D4A843',
+  text: '#172033',
+  muted: '#64748B',
+  background: '#F0F4FF',
+  white: '#FFFFFF',
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  webView: { flex: 1, backgroundColor: COLORS.background },
+  errorScreen: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    backgroundColor: COLORS.background,
+  },
+  errorTitle: {
+    color: COLORS.text,
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  errorMessage: {
+    marginTop: 10,
+    color: COLORS.muted,
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: 24,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 14,
+    backgroundColor: COLORS.green,
+  },
+  retryButtonPressed: { opacity: 0.8 },
+  retryText: { color: COLORS.white, fontSize: 15, fontWeight: '800' },
+  offlineScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 28,
+    backgroundColor: COLORS.navy,
+  },
+  offlineBrandMark: {
+    width: 68,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.gold,
+    borderRadius: 20,
+    backgroundColor: COLORS.green,
+  },
+  offlineBrandMarkText: {
+    color: '#F7E09A',
+    fontSize: 30,
+    fontWeight: '900',
+  },
+  offlineContent: {
+    width: '100%',
+    marginTop: 24,
+    alignItems: 'center',
+  },
+  offlineTitle: {
+    color: COLORS.white,
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  offlineMessage: {
+    marginTop: 10,
+    color: '#C2CBD9',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  offlineRetryButton: {
+    minHeight: 52,
+    marginTop: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 15,
+    paddingHorizontal: 30,
+    backgroundColor: '#F7E09A',
+  },
+  offlineRetryText: {
+    color: COLORS.navy,
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  disabled: { opacity: 0.8 },
+});
