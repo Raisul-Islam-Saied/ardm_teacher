@@ -45,7 +45,17 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "ARDM অ্যাপে শিক্ষার্থীদের ছবি দেখতে এই অনুমতি প্রয়োজন।",
+          "savePhotosPermission": "ডাউনলোড করা শিক্ষার্থীর ছবি Gallery-তে সেভ করতে এই অনুমতি প্রয়োজন।",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
     ]
   }
 }
