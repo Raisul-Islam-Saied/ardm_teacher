@@ -20,6 +20,14 @@ const DEFAULT_PORTAL_URL = 'https://ardm.netlify.app';
 
 const PRINT_BRIDGE = `
 (function () {
+  function postMessage(message) {
+    try {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(message));
+      }
+    } catch (_) {}
+  }
+
   function sendPrint(target) {
     try {
       var doc = target.document;
@@ -40,9 +48,14 @@ const PRINT_BRIDGE = `
         setTimeout(function () {
           try {
             var html = '<!doctype html>' + doc.documentElement.outerHTML;
-            window.ReactNativeWebView.postMessage(
-              JSON.stringify({ type: 'ardm-native-print', html: html })
-            );
+            if (!doc.querySelector('base') && doc.head) {
+              var base = doc.createElement('base');
+              base.href = doc.baseURI || window.location.href;
+              doc.head.insertBefore(base, doc.head.firstChild);
+              html = '<!doctype html>' + doc.documentElement.outerHTML;
+              base.remove();
+            }
+            postMessage({ type: 'ardm-native-print', html: html });
           } catch (_) {}
         }, 500);
       });
@@ -61,13 +74,11 @@ const PRINT_BRIDGE = `
   var originalOpen = window.open;
   window.open = function (url) {
     if (!url || url === '' || url === 'about:blank') {
-      var child = originalOpen.apply(window, arguments);
+      var child = originalOpen ? originalOpen.apply(window, arguments) : null;
       install(child);
       return child;
     }
-    window.ReactNativeWebView.postMessage(
-      JSON.stringify({ type: 'ardm-open-page', url: String(url) })
-    );
+    postMessage({ type: 'ardm-open-page', url: String(url) });
     return null;
   };
 
@@ -79,7 +90,88 @@ const PRINT_BRIDGE = `
     applyFrame();
   }
 
-  Array.prototype.forEach.call(document.querySelectorAll('iframe'), watchFrame);
+  function observeFrames() {
+    Array.prototype.forEach.call(document.querySelectorAll('iframe'), watchFrame);
+    if (!window.MutationObserver || !document.documentElement) return;
+    var frameObserver = new MutationObserver(function (mutations) {
+      mutations.forEach(function (mutation) {
+        Array.prototype.forEach.call(mutation.addedNodes, function (node) {
+          if (node.nodeType !== 1) return;
+          if (node.tagName === 'IFRAME') watchFrame(node);
+          if (node.querySelectorAll) {
+            Array.prototype.forEach.call(node.querySelectorAll('iframe'), watchFrame);
+          }
+        });
+      });
+    });
+    frameObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (document.documentElement) observeFrames();
+  else document.addEventListener('DOMContentLoaded', observeFrames, { once: true });
+
+  function sendBlobDownload(anchor, event) {
+    var href = anchor.href || '';
+    if (!/^(blob:|data:)/i.test(href)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+
+    if (/^blob:/i.test(href)) pendingBlobDownloads.add(href);
+    fetch(href)
+      .then(function (response) {
+        if (!response.ok) throw new Error('ডাউনলোডের ফাইল পাওয়া যায়নি।');
+        return response.blob();
+      })
+      .then(function (blob) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          var dataUrl = String(reader.result || '');
+          var commaIndex = dataUrl.indexOf(',');
+          if (commaIndex < 0) {
+            postMessage({ type: 'ardm-download-error', message: 'ছবির ডাটা পড়া যায়নি।' });
+            return;
+          }
+          postMessage({
+            type: 'ardm-download-data',
+            filename: anchor.download || '',
+            mimeType: blob.type || 'application/octet-stream',
+            data: dataUrl.slice(commaIndex + 1)
+          });
+        };
+        reader.onerror = function () {
+          postMessage({ type: 'ardm-download-error', message: 'ছবির ডাটা পড়া যায়নি।' });
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch(function (error) {
+        postMessage({
+          type: 'ardm-download-error',
+          message: error && error.message ? error.message : 'ফাইলটি ডাউনলোড করা যায়নি।'
+        });
+      });
+  }
+
+  var pendingBlobDownloads = new Set();
+  var originalRevokeObjectURL = URL.revokeObjectURL;
+  if (originalRevokeObjectURL) {
+    URL.revokeObjectURL = function (url) {
+      if (pendingBlobDownloads.has(url)) {
+        pendingBlobDownloads.delete(url);
+        setTimeout(function () {
+          originalRevokeObjectURL.call(URL, url);
+        }, 1500);
+        return;
+      }
+      originalRevokeObjectURL.call(URL, url);
+    };
+  }
+
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    var anchor = target && target.closest ? target.closest('a[download]') : null;
+    if (anchor) sendBlobDownload(anchor, event);
+  }, true);
 })();
 true;
 `;
@@ -108,6 +200,28 @@ function getPortalConfig() {
 
 const portalConfig = getPortalConfig();
 
+function getSafeFilename(suggestedFilename, mimeType = '') {
+  let filename = String(suggestedFilename || '').trim();
+  try {
+    filename = decodeURIComponent(filename);
+  } catch {
+    // Keep the original name if it contains malformed percent-encoding.
+  }
+  filename = filename.split(/[?#]/, 1)[0].replace(/[\\/:*?"<>|]/g, '_').trim();
+
+  const extensionByMimeType = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'application/pdf': 'pdf'
+  };
+  const extension = extensionByMimeType[String(mimeType).toLowerCase()] || 'bin';
+  if (!filename) filename = `ardm-${Date.now()}.${extension}`;
+  else if (!/\.[a-z0-9]{1,8}$/i.test(filename)) filename = `${filename}.${extension}`;
+  return filename;
+}
+
 export default function App() {
   const webViewRef = useRef(null);
   const lastPrintRef = useRef({ html: '', time: 0 });
@@ -120,10 +234,19 @@ export default function App() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const openExternalUrl = useCallback(async (url) => {
+    const supportedUrl = /^(https?:|mailto:|tel:|sms:|whatsapp:|intent:)/i.test(url);
+    if (!supportedUrl) {
+      Alert.alert('লিংক খোলা যায়নি', 'এই ধরনের লিংক খোলার অনুমতি নেই।');
+      return;
+    }
+
     try {
       await Linking.openURL(url);
-    } catch {
-      Alert.alert('লিংক খোলা যায়নি', 'এই লিংকটি খোলার জন্য কোনো অ্যাপ পাওয়া যায়নি।');
+    } catch (error) {
+      Alert.alert(
+        'লিংক খোলা যায়নি',
+        error?.message || 'এই লিংকটি খোলার জন্য কোনো অ্যাপ পাওয়া যায়নি।',
+      );
     }
   }, []);
 
@@ -143,7 +266,7 @@ export default function App() {
         return false;
       }
 
-      if (/^(https?:|mailto:|tel:)/i.test(request.url)) {
+      if (/^(https?:|mailto:|tel:|sms:|whatsapp:|intent:)/i.test(request.url)) {
         void openExternalUrl(request.url);
       }
       return false;
@@ -226,6 +349,66 @@ export default function App() {
       return;
     }
 
+    if (message?.type === 'ardm-open-page' && typeof message.url === 'string') {
+      let destination;
+      try {
+        destination = new URL(message.url, portalConfig.url);
+      } catch {
+        Alert.alert('লিংক খোলা যায়নি', 'লিংকটি সঠিক নয়।');
+        return;
+      }
+
+      if (
+        destination.protocol === 'https:' &&
+        destination.origin === portalConfig.origin
+      ) {
+        webViewRef.current?.injectJavaScript(
+          `window.location.href = ${JSON.stringify(destination.href)}; true;`,
+        );
+      } else {
+        void openExternalUrl(destination.href);
+      }
+      return;
+    }
+
+    if (message?.type === 'ardm-download-error') {
+      Alert.alert(
+        'ডাউনলোড ব্যর্থ',
+        message.message || 'ফাইলটি ডাউনলোড করা যায়নি।',
+      );
+      return;
+    }
+
+    if (
+      message?.type === 'ardm-download-data' &&
+      typeof message.data === 'string'
+    ) {
+      try {
+        const mimeType = String(message.mimeType || 'application/octet-stream');
+        const filename = getSafeFilename(message.filename, mimeType);
+        const baseDirectory = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+        if (!baseDirectory) throw new Error('ফাইল সংরক্ষণের জায়গা পাওয়া যায়নি।');
+
+        const targetUri = `${baseDirectory}${filename}`;
+        await FileSystem.writeAsStringAsync(targetUri, message.data, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        if (!(await Sharing.isAvailableAsync())) {
+          throw new Error('এই ডিভাইসে ফাইল সংরক্ষণ/শেয়ার করার সুবিধা নেই।');
+        }
+        await Sharing.shareAsync(targetUri, {
+          dialogTitle: 'ছবি সংরক্ষণ করুন',
+          mimeType,
+        });
+      } catch (error) {
+        Alert.alert(
+          'ডাউনলোড ব্যর্থ',
+          error?.message || 'ছবিটি সংরক্ষণ করা যায়নি।',
+        );
+      }
+      return;
+    }
+
     if (message?.type !== 'ardm-native-print' || typeof message.html !== 'string') {
       return;
     }
@@ -247,28 +430,28 @@ export default function App() {
         error?.message || 'ডিভাইসে প্রিন্ট সুবিধা পাওয়া যাচ্ছে না।',
       );
     }
-  }, []);
+  }, [openExternalUrl]);
 
   const handleFileDownload = useCallback(async (event) => {
     const downloadUrl =
       event?.nativeEvent?.downloadUrl || event?.nativeEvent?.uri;
     if (!downloadUrl) return;
 
-    const suggestedFilename =
-      decodeURIComponent(
-        event?.nativeEvent?.suggestedFilename ||
-          downloadUrl.split('/').pop() ||
-          `ardm-${Date.now()}`,
-      ).replace(/[\\/:*?"<>|]/g, '_');
-
     try {
-      const targetUri = `${FileSystem.cacheDirectory || ''}${suggestedFilename}`;
+      const suggestedFilename = getSafeFilename(
+        event?.nativeEvent?.suggestedFilename || downloadUrl.split('/').pop(),
+        event?.nativeEvent?.mimeType,
+      );
+      const baseDirectory = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+      if (!baseDirectory) throw new Error('ফাইল সংরক্ষণের জায়গা পাওয়া যায়নি।');
+      const targetUri = `${baseDirectory}${suggestedFilename}`;
       const result = await FileSystem.downloadAsync(downloadUrl, targetUri);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(result.uri, {
-          dialogTitle: 'ফাইল সংরক্ষণ করুন',
-        });
+      if (!(await Sharing.isAvailableAsync())) {
+        throw new Error('এই ডিভাইসে ফাইল সংরক্ষণ/শেয়ার করার সুবিধা নেই।');
       }
+      await Sharing.shareAsync(result.uri, {
+        dialogTitle: 'ফাইল সংরক্ষণ করুন',
+      });
     } catch (error) {
       Alert.alert(
         'ডাউনলোড ব্যর্থ',
@@ -322,6 +505,7 @@ export default function App() {
               allowsInlineMediaPlayback
               mediaPlaybackRequiresUserAction={false}
               mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+              javaScriptCanOpenWindowsAutomatically
               onShouldStartLoadWithRequest={handleNavigationRequest}
               onMessage={handleWebMessage}
               onNavigationStateChange={(state) => setCanGoBack(state.canGoBack)}
