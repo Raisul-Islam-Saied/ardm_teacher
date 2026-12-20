@@ -818,6 +818,20 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
           opacity: 0.8;
         }
 
+        .session-year-line {
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          gap: 4px;
+        }
+
+        .rfid-signal {
+          width: 16px;
+          height: 16px;
+          color: #163E73;
+          flex-shrink: 0;
+        }
+
         .photo-box {
           width: 72px;
           height: 72px;
@@ -1102,7 +1116,15 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
                   <img src="${qrImage}" class="qr-img" />
                   <div class="validity-info">
                     <div class="valid-label">Academic Session</div>
-                    <div class="valid-year">${data.Session} - ${parseInt(data.Session)+1}</div>
+                    <div class="session-year-line">
+                      <div class="valid-year">${String(data.Session || '').match(/\d{4}/)?.[0] || data.Session || ''}</div>
+                      <svg class="rfid-signal" viewBox="0 0 24 24" fill="none" aria-label="RFID enabled">
+                        <circle cx="5" cy="12" r="1.8" fill="currentColor"/>
+                        <path d="M9.2 8.2C10.8 9.8 10.8 14.2 9.2 15.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M12.8 5.5C16.3 9 16.3 15 12.8 18.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M16.4 3C21.3 7.9 21.3 16.1 16.4 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      </svg>
+                    </div>
                     <div class="scan-hint">Scan to verify student profile</div>
                     <div class="biometric-device-id">Biometric Device ID: ${data.BiometricId || data.biometricDeviceId || 'N/A'}</div>
                   </div>
