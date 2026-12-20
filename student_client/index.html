@@ -22,6 +22,39 @@
 
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1676009005838697"
      crossorigin="anonymous"></script>
+    <script>
+(function () {
+  var api = "https://ardm-erp-backend.onrender.com/api/v1/analytics";
+  var vid = localStorage.getItem("ardm_visitor_id");
+  var sid = sessionStorage.getItem("ardm_session_id");
+  var newId = function () {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+  };
+  if (!vid) { vid = newId(); localStorage.setItem("ardm_visitor_id", vid); }
+  if (!sid) { sid = newId(); sessionStorage.setItem("ardm_session_id", sid); }
+  var getUrl = function (endpoint) {
+    var query = "?websiteKey=" + encodeURIComponent("main-404bc49d")
+      + "&visitorId=" + encodeURIComponent(vid)
+      + "&sessionId=" + encodeURIComponent(sid)
+      + "&path=" + encodeURIComponent(location.pathname + location.search)
+      + "&referrer=" + encodeURIComponent(document.referrer);
+    return api + "/" + endpoint + query;
+  };
+  var send = function (endpoint) {
+    fetch(getUrl(endpoint), { mode: "no-cors", keepalive: true, cache: "no-store" }).catch(function () {});
+  };
+  send("track");
+  setInterval(function () {
+    send("heartbeat");
+  }, 10000);
+  window.addEventListener("pagehide", function () {
+    var leaveUrl = getUrl("leave");
+    if (navigator.sendBeacon) navigator.sendBeacon(leaveUrl);
+    else fetch(leaveUrl, { method: "POST", mode: "no-cors", keepalive: true }).catch(function () {});
+  });
+})();
+</script>
   </head>
   <body class="scrollbar">
     <div id="root"></div>
