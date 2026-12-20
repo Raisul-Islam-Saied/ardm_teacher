@@ -76,6 +76,7 @@ function App() {
         <Route path="/profile" element={withSuspense(Index)} />
         <Route path="/promote" element={withSuspense(Index)} />
         <Route path="/settings" element={withSuspense(Index)} />
+        <Route path="/analytics" element={withSuspense(Index)} />
         <Route path="/attendance" element={withSuspense(Index)} />
         <Route path="/teacher/attendance" element={withSuspense(Index)} />
         <Route path="/search" element={withSuspense(Index)} />

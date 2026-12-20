@@ -4,6 +4,7 @@
 import {
   AlertCircle,
   Award,
+  BarChart3,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -59,11 +60,13 @@ const SettingsView = lazy(() => import('./views/SettingsView'));
 const StudentAttendanceView = lazy(() => import('./views/StudentAttendanceView'));
 const TeacherAttendanceView = lazy(() => import('./views/TeacherAttendanceView'));
 const TeacherProfileView = lazy(() => import('./views/TeacherProfileView'));
+const VisitorAnalyticsView = lazy(() => import('./views/VisitorAnalyticsView'));
 
 const Index = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isSettingsRoute = location.pathname === '/settings';
+  const isAnalyticsRoute = location.pathname === '/analytics';
   const isAttendanceRoute = location.pathname === '/attendance';
   const isTeacherAttendanceRoute = location.pathname === '/teacher/attendance';
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
@@ -149,6 +152,16 @@ const Index = () => {
           icon: Wallet,
           iconBg: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
           path: '/admin/payroll'
+        }]
+      : []),
+    ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
+      ? [{
+          id: 'analytics',
+          label: 'ভিজিটর অ্যানালিটিক্স',
+          subLabel: 'লাইভ ও সময়ভিত্তিক ওয়েবসাইট ভিজিটর',
+          icon: BarChart3,
+          iconBg: 'bg-violet-500/15 text-violet-300 border-violet-400/30',
+          path: '/analytics'
         }]
       : []),
     ...(['Admin', 'SuperAdmin'].includes(currentUser?.role)
@@ -258,7 +271,7 @@ const Index = () => {
       )}
 
       {/* ==================== ROUTE: / (HOME DASHBOARD) ==================== */}
-      {tab === 'home' && !studentId && !isSettingsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
+      {tab === 'home' && !studentId && !isSettingsRoute && !isAnalyticsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
         <>
           <PremiumStyles />
 
@@ -825,8 +838,17 @@ const Index = () => {
         />
       )}
 
+      {/* ==================== ROUTE: /analytics ==================== */}
+      {isAnalyticsRoute && (
+        <VisitorAnalyticsView
+          currentUser={currentUser}
+          showToast={showToast}
+          onBack={() => navigate('/')}
+        />
+      )}
+
       {/* ==================== ROUTE: /promote ==================== */}
-      {tab === 'promote' && !isSettingsRoute && (
+      {tab === 'promote' && !isSettingsRoute && !isAnalyticsRoute && (
         <BulkPromotionView
           students={students}
           currentUser={currentUser}
@@ -1017,7 +1039,7 @@ const Index = () => {
       )}
 
       {/* ==================== MOBILE BOTTOM NAV (Hidden on Desktop) ==================== */}
-      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
+      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAnalyticsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 h-20 px-6 flex justify-between items-end pb-3 z-40 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
           <NavTab
             icon={Home}

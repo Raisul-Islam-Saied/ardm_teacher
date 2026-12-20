@@ -146,6 +146,37 @@ export const systemSettingsApi = {
     }
 };
 
+export const analyticsApi = {
+    async getWebsites() {
+        const res = await axiosClient.get('/analytics/websites');
+        return res.data?.data?.websites || [];
+    },
+    async getStats() {
+        const res = await axiosClient.get('/analytics/stats');
+        return res.data?.data || { totals: {}, websites: [], recent: [] };
+    },
+    async createWebsite(payload) {
+        const res = await axiosClient.post('/analytics/websites', payload);
+        return res.data?.data?.website;
+    },
+    async updateWebsite(id, payload) {
+        const res = await axiosClient.patch(`/analytics/websites/${id}`, payload);
+        return res.data?.data?.website;
+    },
+    async deleteWebsite(id) {
+        const res = await axiosClient.delete(`/analytics/websites/${id}`);
+        return res.data;
+    },
+    async clearWebsiteLogs(id) {
+        const res = await axiosClient.delete(`/analytics/logs/${id}`);
+        return res.data;
+    },
+    async clearAllLogs() {
+        const res = await axiosClient.delete('/analytics/logs');
+        return res.data;
+    }
+};
+
 export const teacherPortalApi = {
     /** GET /teachers/my-portal/dashboard */
     async getMyDashboard(params = {}) {

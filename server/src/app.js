@@ -18,6 +18,7 @@ const uploadRoutes = require('./routes/upload.routes');
 const systemRoutes = require('./routes/system.routes');
 const resultsRoutes = require('./routes/results.routes');
 const integrationRoutes = require('./routes/integration.routes');
+const analyticsRoutes = require('./routes/analytics.routes');
 const { zkTecoHandshake, zkTecoReceiveLogs } = require('./controllers/attendance.controller');
 const crypto = require('crypto');
 
@@ -31,7 +32,7 @@ app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin) || /^https?:\/\//i.test(origin)) {
             callback(null, true);
             return;
         }
@@ -137,6 +138,7 @@ app.get('/health', (req, res) => {
             '/api/v1/system',
             '/api/v1/integrations',
             '/api/v1/results',
+            '/api/v1/analytics',
             '/iclock/cdata'
         ],
         timezone: process.env.TIMEZONE,
@@ -160,6 +162,7 @@ app.use('/api/v1/payroll', payrollRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/system', systemRoutes);
 app.use('/api/v1/integrations', integrationRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
 
 app.all('*', (req, res, next) => {
     next(new ApiError(404, 'অনুরোধ করা সেবাটি পাওয়া যায়নি। ঠিকানা যাচাই করে আবার চেষ্টা করুন।'));
