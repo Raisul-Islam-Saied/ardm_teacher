@@ -999,8 +999,8 @@ setShowUploadValidation(true);
     'Play': 'প্লে',
     'Nursery': 'নার্সারি',
     'Class One': '১ম',
-    'Class Two': '২য়',
-    'Class Three': '৩য়',
+    'Class Two': '২য়',
+    'Class Three': '৩য়',
     'Class Four': '৪র্থ',
     'Class Five': '৫ম',
     'Class Six': '৬ষ্ঠ',
@@ -1385,8 +1385,8 @@ window.history.pushState({ view: "marksheet" }, "", `?id=${shortId}`);
    
   const classOptions = [
     {val: 'Play', label: 'প্লে (Play)'}, {val: 'Nursery', label: 'নার্সারি (Nursery)'},
-    {val: 'Class One', label: '১ম (One)'}, {val: 'Class Two', label: '২য় (Two)'},
-    {val: 'Class Three', label: '৩য় (Three)'}, {val: 'Class Four', label: '৪র্থ (Four)'},
+    {val: 'Class One', label: '১ম (One)'}, {val: 'Class Two', label: '২য় (Two)'},
+    {val: 'Class Three', label: '৩য় (Three)'}, {val: 'Class Four', label: '৪র্থ (Four)'},
     {val: 'Class Five', label: '৫ম (Five)'}, {val: 'Class Six', label: '৬ষ্ঠ (Six)'},
     {val: 'Class Seven', label: '৭ম (Seven)'}, {val: 'Class Eight', label: '৮ম (Eight)'},
     {val: 'Class Nine', label: '৯ম (Nine)'}, {val: 'Class Ten', label: '১০ম (Ten)'}
