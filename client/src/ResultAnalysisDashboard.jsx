@@ -200,6 +200,7 @@ nameEn: nameEnIdx !== -1 && row[nameEnIdx] ? row[nameEnIdx] : 'Unknown', // প�
 const getPreviousExamRef = (curExam, curYear) => {
   if (curExam === '2nd Terminal') return { examName: '1st Terminal', year: curYear };
   if (curExam === 'Annual') return { examName: '2nd Terminal', year: curYear };
+  if (curExam === 'Final Result') return { examName: 'Annual', year: curYear };
   if (curExam === '1st Terminal') return { examName: 'Annual', year: String(Number(curYear) - 1) };
   return null;
 };
@@ -887,6 +888,7 @@ export default function ResultAnalysisDashboard() {
                   <option value="1st Terminal">প্রথম সাময়িক পরিক্ষা</option>
                   <option value="2nd Terminal">দ্বিতীয় সাময়িক পরিক্ষা</option>
                   <option value="Annual">বার্ষিক পরীক্ষা</option>
+                  <option value="Final Result">চূড়ান্ত ফলাফল (গড়)</option>
                 </select>
               </div>
               <div className="space-y-1.5">
@@ -1076,7 +1078,7 @@ export default function ResultAnalysisDashboard() {
                               '2nd Terminal': '২য় সাময়িক',
                               'Half Yearly': 'অর্ধ-বার্ষিক',
                               'Annual': 'বার্ষিক',
-                              'Final Result': 'ফাইনাল রেজাল্ট'
+                              'Final Result': 'চূড়ান্ত ফলাফল'
                             };
                             return (
                                <React.Fragment key={idx}>

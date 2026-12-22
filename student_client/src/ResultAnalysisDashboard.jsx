@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from "react-router-dom";
 import ResultReportPrint from './ResultReportPrint';
+import { getStoredAuthUser } from "./services/axiosClient";
 
 // FIREBASE IMPORTS
 import { initializeApp } from "firebase/app";
@@ -200,6 +201,7 @@ nameEn: nameEnIdx !== -1 && row[nameEnIdx] ? row[nameEnIdx] : 'Unknown', // প�
 const getPreviousExamRef = (curExam, curYear) => {
   if (curExam === '2nd Terminal') return { examName: '1st Terminal', year: curYear };
   if (curExam === 'Annual') return { examName: '2nd Terminal', year: curYear };
+  if (curExam === 'Final Result') return { examName: 'Annual', year: curYear };
   if (curExam === '1st Terminal') return { examName: 'Annual', year: String(Number(curYear) - 1) };
   return null;
 };
@@ -245,15 +247,28 @@ export default function ResultAnalysisDashboard() {
 
   // --- AUTH & INITIAL FETCH ---
   useEffect(() => {
+    const storedUser = getStoredAuthUser();
+    const isStoredAdmin = ["Admin", "SuperAdmin"].includes(storedUser?.role);
+
+    if (isStoredAdmin) {
+      setIsAdmin(true);
+      fetchAllExams();
+      setAuthLoading(false);
+    }
+
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user && USER_ROLES[user.email]?.role === 'Admin') {
+      if (isStoredAdmin) {
+        setIsAdmin(true);
+        setAuthLoading(false);
+      } else if (user && USER_ROLES[user.email]?.role === 'Admin') {
         setIsAdmin(true);
         fetchAllExams();
+        setAuthLoading(false);
       } else {
         alert("শুধুমাত্র এডমিনদের এই পেজে এক্সেস রয়েছে।");
         navigate("/");
+        setAuthLoading(false);
       }
-      setAuthLoading(false);
     });
     return () => unsubscribe();
   }, [navigate]);
@@ -887,6 +902,7 @@ export default function ResultAnalysisDashboard() {
                   <option value="1st Terminal">প্রথম সাময়িক পরিক্ষা</option>
                   <option value="2nd Terminal">দ্বিতীয় সাময়িক পরিক্ষা</option>
                   <option value="Annual">বার্ষিক পরীক্ষা</option>
+                  <option value="Final Result">চূড়ান্ত ফলাফল (গড়)</option>
                 </select>
               </div>
               <div className="space-y-1.5">
@@ -1076,7 +1092,7 @@ export default function ResultAnalysisDashboard() {
                               '2nd Terminal': '২য় সাময়িক',
                               'Half Yearly': 'অর্ধ-বার্ষিক',
                               'Annual': 'বার্ষিক',
-                              'Final Result': 'ফাইনাল রেজাল্ট'
+                              'Final Result': 'চূড়ান্ত ফলাফল'
                             };
                             return (
                                <React.Fragment key={idx}>

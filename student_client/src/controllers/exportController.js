@@ -701,12 +701,15 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
     const premiumGreen = designId === 'premium-green';
     const premiumPink = designId === 'premium-pink';
     const roseGradient = designId === 'rose-gradient';
-    const cardBackground = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink || roseGradient) ? '#FFFFFF' : '#E5EDF8';
-    const headerBackground = solidBlack ? '#000000' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#9F1239' : roseGradient ? 'linear-gradient(135deg,#C4003A 0%,#EC0A4A 32%,#F54A86 62%,#F8A4C4 82%,#FDF2F7 100%)' : 'linear-gradient(to bottom, #12315C 0%, #245AA5 100%)';
-    const accentBackground = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#FFFFFF' : roseGradient ? '#FFF4F8' : '#CFDEF0';
-    const qrBackground = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#FFFFFF' : roseGradient ? '#FFF7FA' : '#C9DCF4';
-    const borderColor = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#D1D5DB' : roseGradient ? '#F3A6C1' : '#B4C7E0';
-    const primaryColor = solidBlack ? '#000000' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#9F1239' : roseGradient ? '#EC0A4A' : '#163E73';
+    const roseSolid = designId === 'rose-solid';
+    const roseGradientSoft = designId === 'rose-gradient-soft';
+    const anyRose = roseGradient || roseSolid || roseGradientSoft;
+    const cardBackground = roseGradientSoft ? '#FCC0D2' : (solidBlack || emerald || royalNavy || premiumGreen || premiumPink || anyRose) ? '#FFFFFF' : '#E5EDF8';
+    const headerBackground = solidBlack ? '#000000' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#9F1239' : roseGradient ? 'linear-gradient(135deg,#C4003A 0%,#EC0A4A 32%,#F54A86 62%,#F8A4C4 82%,#FDF2F7 100%)' : roseGradientSoft ? '#ED1252' : roseSolid ? '#ED1252' : 'linear-gradient(to bottom, #12315C 0%, #245AA5 100%)';
+    const accentBackground = roseGradientSoft ? '#FCC0D2' : (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#FFFFFF' : anyRose ? '#FFF4F8' : '#CFDEF0';
+    const qrBackground = roseGradientSoft ? '#FCC0D2' : (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#FFFFFF' : anyRose ? '#FFF7FA' : '#C9DCF4';
+    const borderColor = (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '#D1D5DB' : anyRose ? '#F3A6C1' : '#B4C7E0';
+    const primaryColor = solidBlack ? '#000000' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#9F1239' : roseGradient ? '#EC0A4A' : (roseGradientSoft || roseSolid) ? '#ED1252' : '#163E73';
 
     const list = getFilteredData();
     if (list.length === 0) return showToast("আইডি কার্ডের জন্য কোনো ডাটা নেই", "error");
@@ -959,7 +962,7 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
           width: 100%;
           background: ${qrBackground};
           padding: 4px;
-          border: 1px dashed ${solidBlack ? '#111111' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#BE123C' : roseGradient ? '#F54A86' : '#3F70B8'};
+          border: 1px dashed ${solidBlack ? '#111111' : emerald ? '#0F766E' : royalNavy ? '#163A70' : premiumGreen ? '#064E3B' : premiumPink ? '#BE123C' : anyRose ? '#F54A86' : '#3F70B8'};
           border-radius: 6px;
           box-sizing: border-box;
         }

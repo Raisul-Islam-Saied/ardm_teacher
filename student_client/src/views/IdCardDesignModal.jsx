@@ -45,6 +45,18 @@ export const ID_CARD_DESIGN_TEMPLATES = [
     labelBn: 'রোজ গ্রেডিয়েন্ট',
     description: 'Pink gradient palette + elegant white surfaces',
   },
+  {
+    id: 'rose-solid',
+    label: 'Rose Solid',
+    labelBn: 'রোজ সোলিড',
+    description: 'Dense rose red across the full card',
+  },
+  {
+    id: 'rose-gradient-soft',
+    label: 'Rose Gradient Soft',
+    labelBn: 'রোজ গ্রেডিয়েন্ট সফট',
+    description: 'Rose header #ED1252 + soft background #FCC0D2',
+  },
 ];
 
 const IdCardDesignModal = ({ isOpen, onClose, onPrint, student }) => {
@@ -127,6 +139,9 @@ const IdCardDesignModal = ({ isOpen, onClose, onPrint, student }) => {
               const premiumGreen = template.id === 'premium-green';
               const premiumPink = template.id === 'premium-pink';
               const roseGradient = template.id === 'rose-gradient';
+              const roseSolid = template.id === 'rose-solid';
+              const roseGradientSoft = template.id === 'rose-gradient-soft';
+              const anyRose = roseGradient || roseSolid || roseGradientSoft;
               const primaryColor = solidBlack
                 ? '#000000'
                 : emerald
@@ -139,7 +154,11 @@ const IdCardDesignModal = ({ isOpen, onClose, onPrint, student }) => {
                         ? '#9F1239'
                         : roseGradient
                           ? '#EC0A4A'
-                          : '#163E73';
+                          : roseGradientSoft
+                            ? '#ED1252'
+                          : roseSolid
+                            ? '#ED1252'
+                            : '#163E73';
               return (
                 <button
                   key={template.id}
@@ -155,8 +174,8 @@ const IdCardDesignModal = ({ isOpen, onClose, onPrint, student }) => {
                   <div
                     className="relative w-full max-w-[170px] mx-auto aspect-[17/27] rounded-[12px] sm:rounded-[16px] overflow-hidden"
                     style={{
-                      background: (solidBlack || emerald || royalNavy || premiumGreen || premiumPink || roseGradient) ? '#FFFFFF' : '#E5EDF8',
-                      border: roseGradient ? '1px solid #F3A6C1' : (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '1px solid #D1D5DB' : '1px solid #B4C7E0'
+                      background: roseGradientSoft ? '#FCC0D2' : (solidBlack || emerald || royalNavy || premiumGreen || premiumPink || anyRose) ? '#FFFFFF' : '#E5EDF8',
+                      border: anyRose ? '1px solid #F3A6C1' : (solidBlack || emerald || royalNavy || premiumGreen || premiumPink) ? '1px solid #D1D5DB' : '1px solid #B4C7E0'
                     }}
                   >
                     <div
@@ -174,7 +193,11 @@ const IdCardDesignModal = ({ isOpen, onClose, onPrint, student }) => {
                                   ? '#9F1239'
                                   : roseGradient
                                     ? 'linear-gradient(135deg,#C4003A 0%,#EC0A4A 32%,#F54A86 62%,#F8A4C4 82%,#FDF2F7 100%)'
-                                    : 'linear-gradient(to bottom,#12315C,#245AA5)',
+                                    : roseGradientSoft
+                                      ? '#ED1252'
+                                      : roseSolid
+                                        ? '#ED1252'
+                                        : 'linear-gradient(to bottom,#12315C,#245AA5)',
                         borderRadius: '0 0 50% 50% / 0 0 22px 22px',
                       }}
                     >

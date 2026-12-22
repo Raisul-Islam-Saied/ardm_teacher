@@ -104,7 +104,14 @@ function App() {
           }
         />
         <Route path="/topper-finder" element={withSuspense(TopperFinder)} />
-        <Route path="/result-analysis" element={withSuspense(ResultAnalysisDashboard)} />
+        <Route
+          path="/result-analysis"
+          element={
+            ["Admin", "SuperAdmin"].includes(storedUser?.role)
+              ? withSuspense(ResultAnalysisDashboard)
+              : <Navigate to="/" replace />
+          }
+        />
         <Route path="/:Id" element={withSuspense(Info)} />
       </Routes>
       </ToastProvider>
