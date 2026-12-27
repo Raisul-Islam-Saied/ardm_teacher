@@ -109,10 +109,12 @@ const TeacherProfileDetailView = () => {
       setError('');
       setActiveTab('profile');
       try {
-        const [meData, teacherData] = await Promise.all([
-          authApi.me().catch(() => null),
-          teacherPortalApi.getTeacherById(id)
-        ]);
+        const meData = await authApi.me().catch(() => null);
+        let teacherData = await teacherPortalApi.publicVerifyTeacher(id).catch(() => null);
+        if (!teacherData && meData) {
+          teacherData = await teacherPortalApi.getTeacherById(id);
+        }
+        if (!teacherData) throw new Error('শিক্ষকের প্রোফাইল লোড করা যায়নি');
         if (!mounted) return;
         const uiUser = meData ? toUiUser(meData) : null;
         if (uiUser) setCurrentUser(uiUser);

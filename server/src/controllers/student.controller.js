@@ -22,6 +22,7 @@ const { escapeRegex } = require('../utils/regex.util');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
+const { sendAdmissionSms, sendStudentEditSms, sendPromotionSms } = require('../services/studentSms.service');
 
 const normalizeClassBn = (s) => String(s || '').replace(/\u09DF/g, '\u09AF\u09BC').trim();
 const getClassBnVariants = (classBn) => {
@@ -259,6 +260,7 @@ const registerStudent = asyncHandler(async (req, res) => {
         targetId: String(student._id),
         description: `${migratedFromSheet ? 'পুরনো শিট থেকে মাইগ্রেট' : 'নতুন শিক্ষার্থী ভর্তি'}: ${student.fullNameBng} (ID: ${student.studentCode}, শ্রেণি: ${student.classBn}, রোল: ${student.roll})`
     });
+    await sendAdmissionSms(student).catch(() => {});
 
     return res.status(201).json(new ApiResponse(
         201,
@@ -389,6 +391,42 @@ const updateStudent = asyncHandler(async (req, res) => {
     if (!student || student.status === 'Deleted') {
         throw new ApiError(404, 'শিক্ষার্থী খুঁজে পাওয়া যায়নি!');
     }
+    const smsRelevantBefore = JSON.stringify({
+        fullNameEng: student.fullNameEng,
+        fullNameBng: student.fullNameBng,
+        admissionDate: student.admissionDate,
+        dateOfBirth: student.dateOfBirth,
+        gender: student.gender,
+        religion: student.religion,
+        bloodGroup: student.bloodGroup,
+        brnNumber: student.brnNumber,
+        medicalNote: student.medicalNote,
+        boardRegNo: student.boardRegNo,
+        group: student.group,
+        fourthSubject: student.fourthSubject,
+        fathersNameBng: student.fathersNameBng,
+        fathersNameEng: student.fathersNameEng,
+        fatherNid: student.fatherNid,
+        fatherOccupation: student.fatherOccupation,
+        mothersNameBng: student.mothersNameBng,
+        mothersNameEng: student.mothersNameEng,
+        motherNid: student.motherNid,
+        motherOccupation: student.motherOccupation,
+        annualIncome: student.annualIncome,
+        biometricDeviceId: student.biometricDeviceId,
+        status: student.status,
+        statusReason: student.statusReason,
+        session: student.session,
+        classBn: student.classBn,
+        roll: student.roll,
+        phone: student.phone,
+        feeDetails: student.feeDetails?.toObject?.() || student.feeDetails,
+        localGuardian: student.localGuardian?.toObject?.() || student.localGuardian,
+        emergencyContact: student.emergencyContact?.toObject?.() || student.emergencyContact,
+        presentAddress: student.presentAddress?.toObject?.() || student.presentAddress,
+        permanentAddress: student.permanentAddress?.toObject?.() || student.permanentAddress,
+        profilePicture: student.profilePicture?.toObject?.() || student.profilePicture
+    });
 
     await assertStudentActionPermission(req.user, 'edit', student.classBn);
     if (req.body.classBn && req.body.classBn !== student.classBn) {
@@ -491,6 +529,43 @@ const updateStudent = asyncHandler(async (req, res) => {
 
     student.updatedBy = req.user._id;
     await student.save({ validateModifiedOnly: true });
+    const smsRelevantAfter = JSON.stringify({
+        fullNameEng: student.fullNameEng,
+        fullNameBng: student.fullNameBng,
+        admissionDate: student.admissionDate,
+        dateOfBirth: student.dateOfBirth,
+        gender: student.gender,
+        religion: student.religion,
+        bloodGroup: student.bloodGroup,
+        brnNumber: student.brnNumber,
+        medicalNote: student.medicalNote,
+        boardRegNo: student.boardRegNo,
+        group: student.group,
+        fourthSubject: student.fourthSubject,
+        fathersNameBng: student.fathersNameBng,
+        fathersNameEng: student.fathersNameEng,
+        fatherNid: student.fatherNid,
+        fatherOccupation: student.fatherOccupation,
+        mothersNameBng: student.mothersNameBng,
+        mothersNameEng: student.mothersNameEng,
+        motherNid: student.motherNid,
+        motherOccupation: student.motherOccupation,
+        annualIncome: student.annualIncome,
+        biometricDeviceId: student.biometricDeviceId,
+        status: student.status,
+        statusReason: student.statusReason,
+        session: student.session,
+        classBn: student.classBn,
+        roll: student.roll,
+        phone: student.phone,
+        feeDetails: student.feeDetails?.toObject?.() || student.feeDetails,
+        localGuardian: student.localGuardian?.toObject?.() || student.localGuardian,
+        emergencyContact: student.emergencyContact?.toObject?.() || student.emergencyContact,
+        presentAddress: student.presentAddress?.toObject?.() || student.presentAddress,
+        permanentAddress: student.permanentAddress?.toObject?.() || student.permanentAddress,
+        profilePicture: student.profilePicture?.toObject?.() || student.profilePicture
+    });
+    const informationChanged = smsRelevantBefore !== smsRelevantAfter;
 
     await AuditLog.recordLog({
         req,
@@ -499,6 +574,9 @@ const updateStudent = asyncHandler(async (req, res) => {
         targetId: String(student._id),
         description: `শিক্ষার্থীর তথ্য হালনাগাদ: ${student.fullNameBng} (ID: ${student.studentCode})`
     });
+    if (informationChanged) {
+        await sendStudentEditSms(student).catch(() => {});
+    }
 
     return res.status(200).json(new ApiResponse(200, 'শিক্ষার্থীর তথ্য সফলভাবে হালনাগাদ হয়েছে!', student));
 });
@@ -645,6 +723,7 @@ const promoteStudentsBulk = asyncHandler(async (req, res) => {
                 },
                 { runValidators: false }
             );
+            await sendPromotionSms(student, cleanSession, 'Transferred').catch(() => {});
             transferredCount++;
             continue;
         }
@@ -693,6 +772,12 @@ const promoteStudentsBulk = asyncHandler(async (req, res) => {
             },
             { runValidators: false }
         );
+        await sendPromotionSms({
+            ...student,
+            classBn: nextMeta.classBn,
+            classEn: nextMeta.classEn,
+            roll: Number(item.nextRoll)
+        }, cleanSession, nextStatus).catch(() => {});
 
         if (nextStatus === 'Failed') failedCount++;
         else promotedCount++;

@@ -357,7 +357,8 @@ export default function useStudentController() {
       if (isEdit && detailData?.ID) {
         navigate(`/students/${detailData.ID}`, { replace: true });
       } else {
-        navigate('/', { replace: true });
+        const createdId = result?.student?.studentCode;
+        navigate(createdId ? `/students/${createdId}` : '/', { replace: true });
       }
       return { ok: true };
     } catch (error) {

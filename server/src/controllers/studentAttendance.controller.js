@@ -18,6 +18,7 @@ const {
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { sendPresentSms } = require('../services/studentSms.service');
 const { ROLES } = require('../constants/system.constants');
 const { resolveK40PunchOwners } = require('../services/k40Identity.service');
 const { escapeRegex } = require('../utils/regex.util');
@@ -422,6 +423,15 @@ const recordStudentPunch = asyncHandler(async (req, res) => {
     );
     await syncClassWorkingDayForDate(date, student.classBn, req.user?._id || null);
     await reconcileStudentDay({ date, modifiedBy: req.user?._id || null });
+    if (evaluation.status === 'Present' && !record.presentSmsSent) {
+        const sent = await sendPresentSms(student, normalizedPunchTime.toDate()).catch(() => false);
+        if (sent) {
+            await StudentAttendance.updateOne(
+                { _id: record._id },
+                { $set: { presentSmsSent: true } }
+            ).catch(() => {});
+        }
+    }
 
     return res.status(201).json(new ApiResponse(201, `${student.fullNameBng}-এর হাজিরা ${evaluation.status} হিসেবে সংরক্ষিত`, record));
 });

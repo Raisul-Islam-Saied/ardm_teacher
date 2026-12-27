@@ -5,6 +5,7 @@ const {
     registerTeacher,
     publicSelfRegisterTeacher,
     getPublicRegistryCardByUid,
+    getPublicTeacherByCode,
     approvePendingTeacher,
     deletePendingTeacher,
     getAllTeachers,
@@ -43,6 +44,7 @@ const publicSelfRegisterLimiter = rateLimit({
 router.get('/public/metadata', getRegistrationMetadata);
 router.post('/public/self-register', publicSelfRegisterLimiter, publicSelfRegisterValidator, validateRequest, publicSelfRegisterTeacher);
 router.get('/public/registry-card/:uid', getPublicRegistryCardByUid);
+router.get('/public/verify/:teacherCode', getPublicTeacherByCode);
 
 // প্রোটেক্টেড রাউট (লগইন আবশ্যক)
 router.use(protect);

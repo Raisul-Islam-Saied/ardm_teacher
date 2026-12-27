@@ -27,7 +27,7 @@ import {
   Zap
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { extractApiErrorMessage } from '../services/axiosClient';
+import axiosClient, { extractApiErrorMessage } from '../services/axiosClient';
 import { studentApi, systemSettingsApi } from '../services/studentApiService';
 import AdminSessionSecurity from './AdminSessionSecurity';
 
@@ -312,6 +312,12 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+  const [smsBalance, setSmsBalance] = useState(null);
+  const [smsBalanceLoading, setSmsBalanceLoading] = useState(false);
+  const [smsBalanceError, setSmsBalanceError] = useState('');
+  const [testSmsPhone, setTestSmsPhone] = useState('');
+  const [testSmsMessage, setTestSmsMessage] = useState('ARDM Test SMS');
+  const [testSmsSending, setTestSmsSending] = useState(false);
 
   const isAdmin = ['Admin', 'SuperAdmin'].includes(currentUser?.role);
   const isSuperAdmin = currentUser?.role === 'SuperAdmin';
@@ -419,6 +425,51 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
     if (isAdmin) fetchSettings();
     else setLoading(false);
   }, [isAdmin]);
+
+  const fetchSmsBalance = async () => {
+    if (!isAdmin || smsBalanceLoading) return;
+    setSmsBalanceLoading(true);
+    setSmsBalanceError('');
+    try {
+      const response = await axiosClient.get('/payroll/sms/balance');
+      setSmsBalance(response.data?.data?.balance ?? null);
+    } catch (err) {
+      setSmsBalanceError(extractApiErrorMessage(err, 'SMS ব্যালেন্স লোড করা যায়নি'));
+    } finally {
+      setSmsBalanceLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin && activeSection === 'notifications') {
+      fetchSmsBalance();
+    }
+  }, [isAdmin, activeSection]);
+
+  const sendTestSms = async () => {
+    const cleanPhone = String(testSmsPhone || '').replace(/\D/g, '');
+    if (!(cleanPhone.length === 11 && cleanPhone.startsWith('0')) && !(cleanPhone.length === 13 && cleanPhone.startsWith('880'))) {
+      showToast?.('সঠিক বাংলাদেশ মোবাইল নম্বর দিন', 'error');
+      return;
+    }
+    if (!String(testSmsMessage || '').trim()) {
+      showToast?.('টেস্ট SMS মেসেজ লিখুন', 'error');
+      return;
+    }
+    setTestSmsSending(true);
+    try {
+      const response = await axiosClient.post('/payroll/sms/test', {
+        phone: cleanPhone,
+        message: String(testSmsMessage).trim()
+      });
+      showToast?.(response.data?.message || 'টেস্ট SMS সফলভাবে পাঠানো হয়েছে', 'success');
+      fetchSmsBalance();
+    } catch (err) {
+      showToast?.(extractApiErrorMessage(err, 'টেস্ট SMS পাঠানো যায়নি'), 'error');
+    } finally {
+      setTestSmsSending(false);
+    }
+  };
 
   const hasChanges = useMemo(() => JSON.stringify(form) !== savedSnapshot, [form, savedSnapshot]);
 
@@ -1321,6 +1372,52 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
                     </div>
                   </div>
 
+                  {/* Test SMS Card */}
+                  <div className="bg-white rounded-[28px] p-5 lg:p-7 shadow-[0_8px_30px_rgba(6,13,31,0.055)] border border-slate-200/70">
+                    <div className="flex items-center justify-between gap-3 mb-4">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                          <MessageSquare size={18} />
+                        </div>
+                        <div>
+                          <h3 className="text-base font-black text-slate-900">টেস্ট SMS পাঠান</h3>
+                          <p className="text-[11px] font-semibold text-slate-500">Gateway ও Sender ID কাজ করছে কি যাচাই করুন</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">ব্যালেন্স</p>
+                        <p className="text-sm font-black text-slate-900">
+                          {smsBalanceLoading ? 'লোড...' : smsBalance !== null ? `${Number(smsBalance).toFixed(2)} টাকা` : '—'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[220px_1fr_auto] gap-3">
+                      <input
+                        type="tel"
+                        value={testSmsPhone}
+                        onChange={(e) => setTestSmsPhone(e.target.value)}
+                        placeholder="88017XXXXXXXX"
+                        className="px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-black text-slate-900 outline-none focus:border-amber-400"
+                      />
+                      <input
+                        type="text"
+                        value={testSmsMessage}
+                        onChange={(e) => setTestSmsMessage(e.target.value)}
+                        placeholder="টেস্ট SMS মেসেজ"
+                        className="px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 outline-none focus:border-amber-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={sendTestSms}
+                        disabled={testSmsSending || !form.notificationPolicy.smsEnabled}
+                        className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        {testSmsSending ? <RefreshCw size={15} className="animate-spin" /> : <MessageSquare size={15} />}
+                        টেস্ট SMS পাঠান
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Student SMS Card */}
                   <div className="bg-white rounded-[28px] p-5 lg:p-7 shadow-[0_8px_30px_rgba(6,13,31,0.055)] border border-slate-200/70 space-y-4">
                     <div className="flex items-center justify-between">
@@ -1333,11 +1430,34 @@ const SettingsView = ({ currentUser, onBack, showToast }) => {
                           <p className="text-[11px] font-semibold text-slate-500">ভর্তি, তথ্য পরিবর্তন ও হাজিরার SMS অ্যালার্ট</p>
                         </div>
                       </div>
-                      {!form.notificationPolicy.smsEnabled && (
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">
-                          মাস্টার SMS বন্ধ
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-right">
+                          <p className="text-[9px] font-black text-emerald-700 uppercase tracking-wide">SMS ব্যালেন্স</p>
+                          <p className="text-sm font-black text-emerald-950 min-w-[52px]">
+                            {smsBalanceLoading
+                              ? 'লোড হচ্ছে'
+                              : smsBalanceError
+                                ? '—'
+                                : smsBalance !== null
+                                  ? `${Number(smsBalance).toFixed(2)} টাকা`
+                                  : '০.০০ টাকা'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={fetchSmsBalance}
+                          disabled={smsBalanceLoading}
+                          className="w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-600 flex items-center justify-center hover:bg-slate-50 disabled:opacity-50"
+                          title="SMS ব্যালেন্স রিফ্রেশ"
+                        >
+                          <RefreshCw size={15} className={smsBalanceLoading ? 'animate-spin' : ''} />
+                        </button>
+                        {!form.notificationPolicy.smsEnabled && (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">
+                            মাস্টার SMS বন্ধ
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="space-y-2.5">

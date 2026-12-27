@@ -317,6 +317,54 @@ const getPublicRegistryCardByUid = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, 'রেজিস্ট্রি কার্ড সফলভাবে লোড হয়েছে', teacher));
 });
 
+// ৩.১ Public QR/ID verification: teacherCode দিয়ে সাধারণ প্রোফাইল দেখা
+const getPublicTeacherByCode = asyncHandler(async (req, res) => {
+    const teacherCode = String(req.params.teacherCode || '').trim();
+    if (!teacherCode) throw new ApiError(400, 'শিক্ষক আইডি আবশ্যক!');
+
+    const teacher = await Teacher.findOne({
+        teacherCode,
+        isActive: true,
+        registrationStatus: 'Approved'
+    }).select([
+        'teacherCode',
+        'uid',
+        'fullNameBng',
+        'fullNameEng',
+        'fathersNameBng',
+        'fathersNameEng',
+        'mothersNameBng',
+        'mothersNameEng',
+        'dateOfBirth',
+        'gender',
+        'bloodGroup',
+        'religion',
+        'maritalStatus',
+        'nidNumber',
+        'birthRegNumber',
+        'phone',
+        'emergencyContact',
+        'designation',
+        'designationBng',
+        'staffCategory',
+        'employmentType',
+        'subject',
+        'assignedClass',
+        'joiningDate',
+        'academicQualifications',
+        'rankingMetrics',
+        'presentAddress',
+        'permanentAddress',
+        'profilePicture',
+        'registrationStatus',
+        'isActive',
+        'createdAt'
+    ].join(' ')).lean();
+
+    if (!teacher) throw new ApiError(404, 'এই আইডি দিয়ে কোনো সক্রিয় শিক্ষক পাওয়া যায়নি!');
+    res.status(200).json(new ApiResponse(200, 'শিক্ষকের প্রোফাইল পাওয়া গেছে', teacher));
+});
+
 // ৪. অ্যাডমিন কর্তৃক Pending শিক্ষকের রেজিস্ট্রেশন অনুমোদন ও মূল বেতন নির্ধারণ
 const approvePendingTeacher = asyncHandler(async (req, res) => {
     const { id } = req.params;
@@ -974,6 +1022,7 @@ module.exports = {
     registerTeacher,
     publicSelfRegisterTeacher,
     getPublicRegistryCardByUid,
+    getPublicTeacherByCode,
     approvePendingTeacher,
     deletePendingTeacher,
     getAllTeachers,

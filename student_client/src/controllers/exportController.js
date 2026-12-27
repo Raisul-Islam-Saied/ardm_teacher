@@ -9,6 +9,7 @@
 import signImg from '../assets/principal-sign.png';
 import { CONFIG, DEFAULT_IMAGE, getPortalSettings } from '../config/systemConfig';
 import { canExportStudents, formatBloodGroup, formatDate, toISODate } from '../models/studentModel';
+import { printAllAdmissionSlips } from '../utils/admissionSlipPrint';
 
 // ── vCard EXPORT HELPERS (ported from register→contact tool) ──
 const vcardEscape = (str) => {
@@ -1181,6 +1182,11 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
     w.document.close();
   };
 
+  const handleExportAllAdmissionSlips = () => {
+    if (!checkExportPermission()) return;
+    printAllAdmissionSlips(filteredList);
+  };
+
   return {
     handleExportTablePDF,
     handleExportExcel,
@@ -1189,6 +1195,7 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
     handleExportContacts,
     handleExportPDF,
     handleExportAllIDCards,
+    handleExportAllAdmissionSlips,
     checkExportPermission
   };
 };

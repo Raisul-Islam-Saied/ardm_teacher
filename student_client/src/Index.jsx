@@ -86,7 +86,7 @@ const Index = () => {
     students,
     handleSave, handleDelete,
     handleExportTablePDF, handleExportExcel, handleExportBiometricCSV, handleCopyAllIds,
-    handleExportContacts, handleExportPDF, handleExportAllIDCards,
+    handleExportContacts, handleExportPDF, handleExportAllIDCards, handleExportAllAdmissionSlips,
     checkExportPermission
   } = useStudentController();
 
@@ -598,6 +598,7 @@ const Index = () => {
                       { icon: FileSpreadsheet, label: 'Bio CSV', gradient: 'linear-gradient(135deg,#0F766E,#14B8A6)', glow: '#14B8A6', onClick: handleExportBiometricCSV },
                       { icon: Printer, label: 'Smart PDF', gradient: 'linear-gradient(135deg,#4F46E5,#818CF8)', glow: '#818CF8', onClick: () => { if (checkExportPermission()) setIsPdfModalOpen(true); } },
                       { icon: Contact, label: 'Contact', gradient: 'linear-gradient(135deg,#0E7490,#22D3EE)', glow: '#22D3EE', onClick: handleExportContacts },
+                      { icon: FileText, label: 'স্লিপ', gradient: 'linear-gradient(135deg,#0369A1,#38BDF8)', glow: '#38BDF8', onClick: handleExportAllAdmissionSlips },
                     ];
                     const mainButtons = exportButtons.slice(0, 4);
                     const extraButtons = exportButtons.slice(4);

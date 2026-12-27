@@ -112,8 +112,25 @@ const getMonthlyPayrollSmsBalance = asyncHandler(async (req, res) => {
     return res.status(200).json(new ApiResponse(200, 'SMS gateway balance', { balance }));
 });
 
+const sendTestSms = asyncHandler(async (req, res) => {
+    const phone = normalizeBangladeshPhone(req.body?.phone);
+    if (!phone) {
+        throw new ApiError(400, 'সঠিক বাংলাদেশ মোবাইল নম্বর দিন।');
+    }
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+        throw new ApiError(400, 'টেস্ট SMS মেসেজ লিখুন।');
+    }
+    await sendSinglePayrollSms({ phone, message });
+    return res.status(200).json(new ApiResponse(200, 'টেস্ট SMS সফলভাবে পাঠানো হয়েছে!', {
+        phone,
+        message
+    }));
+});
+
 module.exports = {
     previewMonthlyPayrollSms,
     sendMonthlyPayrollSms,
-    getMonthlyPayrollSmsBalance
+    getMonthlyPayrollSmsBalance,
+    sendTestSms
 };

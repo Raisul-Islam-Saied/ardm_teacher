@@ -23,6 +23,8 @@ const studentAttendanceSchema = new mongoose.Schema({
     },
     isManuallyEdited: { type: Boolean, default: false, index: true },
     isAutoMarked: { type: Boolean, default: false, index: true },
+    presentSmsSent: { type: Boolean, default: false, index: true },
+    absentSmsSent: { type: Boolean, default: false, index: true },
     lastImportedAt: { type: Date, default: null },
     modifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher', default: null },
     remarks: { type: String, trim: true, default: null, maxlength: 500 }

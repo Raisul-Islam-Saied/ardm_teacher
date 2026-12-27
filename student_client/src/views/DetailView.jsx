@@ -11,6 +11,7 @@ import { canDeleteStudent, canEditStudent, formatBloodGroup } from '../models/st
 import { studentAttendanceApi } from '../services/studentApiService';
 import { CLASS_PALETTE } from './UIComponents';
 import IdCardDesignModal from './IdCardDesignModal';
+import { printAdmissionSlip } from '../utils/admissionSlipPrint';
 
 // ================================================================
 // PREMIUM DETAIL VIEW — Desktop (2-Col Sticky Dashboard) + Mobile
@@ -23,6 +24,7 @@ const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelet
   const [mounted, setMounted] = useState(false);
   const [activeSection, setActiveSection] = useState(null);
   const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
+  const [isPrintMenuOpen, setIsPrintMenuOpen] = useState(false);
   const scrollRef = useRef(null);
 
   // আজকের লাইভ হাজিরা স্ট্যাটাস
@@ -1011,7 +1013,7 @@ if (currentUser?.role === "Admin") {
       label: 'Print',
       gradient: 'linear-gradient(135deg, #0F172A, #334155)',
       glow: 'rgba(15,23,42,0.35)',
-      onClick: handlePrintProfile
+      onClick: () => setIsPrintMenuOpen(v => !v)
     },
   ];
 
@@ -1421,23 +1423,48 @@ if (currentUser?.role === "Admin") {
                   }}
                 >
                   {quickActionButtons.map(({ icon: Icon, label, gradient, glow, onClick }, i) => (
-                    <button
-                      key={label}
-                      onClick={onClick}
-                      className="dv-action-btn flex flex-col items-center gap-2"
-                      style={{ animationDelay: `${0.45 + i * 0.06}s` }}
-                    >
-                      <div
-                        className="w-14 h-14 lg:w-12 lg:h-12 rounded-[18px] flex items-center justify-center"
-                        style={{
-                          background: gradient,
-                          boxShadow: `0 8px 24px ${glow}`,
-                        }}
+                    <div key={label} className="relative flex flex-col items-center">
+                      <button
+                        onClick={onClick}
+                        className="dv-action-btn flex flex-col items-center gap-2"
+                        style={{ animationDelay: `${0.45 + i * 0.06}s` }}
                       >
-                        <Icon size={21} color="white" strokeWidth={2} />
-                      </div>
-                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wide">{label}</span>
-                    </button>
+                        <div
+                          className="w-14 h-14 lg:w-12 lg:h-12 rounded-[18px] flex items-center justify-center"
+                          style={{
+                            background: gradient,
+                            boxShadow: `0 8px 24px ${glow}`,
+                          }}
+                        >
+                          <Icon size={21} color="white" strokeWidth={2} />
+                        </div>
+                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-wide">{label}</span>
+                      </button>
+                      {label === 'Print' && isPrintMenuOpen && (
+                        <div className="absolute z-50 top-[62px] left-1/2 -translate-x-1/2 w-[180px] rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPrintMenuOpen(false);
+                              handlePrintProfile();
+                            }}
+                            className="w-full rounded-xl px-3 py-2.5 text-left text-[11px] font-black text-slate-700 hover:bg-slate-100"
+                          >
+                            Profile Print
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPrintMenuOpen(false);
+                              printAdmissionSlip(data, 'a5');
+                            }}
+                            className="mt-1 w-full rounded-xl px-3 py-2.5 text-left text-[11px] font-black text-sky-700 hover:bg-sky-50"
+                          >
+                            Admission Slip
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>

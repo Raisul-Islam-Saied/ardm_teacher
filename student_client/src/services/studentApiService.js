@@ -212,6 +212,13 @@ export const teacherPortalApi = {
         return res.data?.data || null;
     },
 
+    async publicVerifyTeacher(teacherCode) {
+        const res = await axiosClient.get(
+            `/teachers/public/verify/${encodeURIComponent(teacherCode)}`
+        );
+        return res.data?.data || null;
+    },
+
     /** PATCH /teachers/:id (Admin / SuperAdmin) */
     async updateTeacher(id, payload) {
         const res = await axiosClient.patch(`/teachers/${encodeURIComponent(id)}`, payload);

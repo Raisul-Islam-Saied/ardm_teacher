@@ -5,8 +5,50 @@ const {
     recoverMissedDailyAuditsOnBoot
 } = require('../services/attendance.service');
 const { reconcileStudentDay } = require('../services/studentAttendance.service');
+const Student = require('../models/Student');
+const StudentAttendance = require('../models/StudentAttendance');
+const { getStudentSmsSettings, sendAbsentSms } = require('../services/studentSms.service');
 
 const SCHEDULE_TIMEZONE = process.env.TIMEZONE || 'Asia/Dhaka';
+
+const sendScheduledAbsentSms = async () => {
+    const { masterEnabled, student: policy } = await getStudentSmsSettings();
+    if (!masterEnabled || !policy.onAbsentSms) return;
+
+    const now = moment.tz(SCHEDULE_TIMEZONE);
+    const cutoff = String(policy.absentSmsTime || '10:05');
+    const [cutoffHour, cutoffMinute] = cutoff.split(':').map((value) => Number(value));
+    if (
+        !Number.isInteger(cutoffHour)
+        || !Number.isInteger(cutoffMinute)
+        || now.hour() * 60 + now.minute() < cutoffHour * 60 + cutoffMinute
+    ) return;
+
+    const date = now.format('YYYY-MM-DD');
+    const records = await StudentAttendance.find({
+        date,
+        status: 'Absent',
+        absentSmsSent: { $ne: true }
+    }).lean();
+    if (!records.length) return;
+
+    const studentIds = records.map((record) => record.studentId);
+    const students = await Student.find({ _id: { $in: studentIds }, status: 'Active', isActive: true })
+        .lean();
+    const studentMap = new Map(students.map((student) => [String(student._id), student]));
+
+    for (const record of records) {
+        const student = studentMap.get(String(record.studentId));
+        if (!student) continue;
+        const sent = await sendAbsentSms(student, date).catch(() => false);
+        if (sent) {
+            await StudentAttendance.updateOne(
+                { _id: record._id },
+                { $set: { absentSmsSent: true } }
+            ).catch(() => {});
+        }
+    }
+};
 
 const initAttendanceCronJobs = () => {
     const bootReconciliation = (async () => {
@@ -35,6 +77,7 @@ const initAttendanceCronJobs = () => {
                 await bootReconciliation;
                 const today = moment.tz(SCHEDULE_TIMEZONE).format('YYYY-MM-DD');
                 await reconcileStudentDay({ date: today });
+                await sendScheduledAbsentSms();
             } catch (error) {
                 console.error('❌ [STUDENT ABSENT CRON ERROR]:', error.message);
             }

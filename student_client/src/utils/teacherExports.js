@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import signImg from '../assets/principal-sign.png';
 import { CONFIG, DEFAULT_IMAGE } from '../config/systemConfig';
 
 // ================================================================
@@ -686,6 +687,20 @@ const formatIdCardDate = (dStr) => {
     const d = new Date(dStr);
     if (isNaN(d.getTime())) return dStr;
     const day = d.getDate();
+    const month = d.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+    const year = d.getFullYear();
+    return `${day} ${month} ${year}`;
+  } catch {
+    return dStr;
+  }
+};
+
+const formatIdCardFullDate = (dStr) => {
+  if (!dStr) return '';
+  try {
+    const d = new Date(dStr);
+    if (isNaN(d.getTime())) return dStr;
+    const day = d.getDate();
     const month = d.toLocaleString('en-US', { month: 'long' }).toUpperCase();
     const year = d.getFullYear();
     return `${day} ${month} ${year}`;
@@ -921,26 +936,36 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
           font-size: 9px;
         }
 
+        .signature-area {
+          position: absolute;
+          right: 15px;
+          bottom: 13px;
+          text-align: center;
+          z-index: 2;
+        }
+
+        .signature-area img {
+          width: 60px;
+          display: block;
+          margin-bottom: -23px;
+        }
+
+        .sig-line {
+          width: 60px;
+          border-top: 1px solid #000;
+          margin-bottom: 2px;
+        }
+
+        .sig-text {
+          font-size: 6px;
+          font-weight: 700;
+          color: #000;
+        }
+
         .d-lbl { font-weight: 700; color: var(--text-light); text-transform: uppercase; }
         .d-col { font-weight: 700; color: var(--text-main); text-align: center;}
         .d-val { font-weight: 800; color: var(--text-main); }
         .d-val.blood { color: var(--danger); font-weight: 900; font-size: 9px; }
-
-        .bottom-barcode {
-          position: absolute;
-          bottom: 8px;
-          width: 100%;
-          text-align: center;
-        }
-
-        .barcode-font {
-          font-family: 'Libre Barcode 128', cursive;
-          font-size: 27px;
-          line-height: 0.8;
-          letter-spacing: 2px;
-          color: var(--primary);
-          opacity: 0.9;
-        }
 
         .card-footer-color {
           position: absolute;
@@ -971,6 +996,8 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
           display: flex;
           flex-direction: column;
           height: calc(100% - 35px);
+          position: relative;
+          top: -7px;
         }
 
         .address-box {
@@ -1019,15 +1046,32 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
 
         .qr-holder img { width: 100%; height: 100%; display: block; }
 
-        .issue-info { text-align: left; }
-        .i-lbl { font-size: 5.5px; color: var(--text-light); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;}
-        .i-val { font-size: 10px; font-weight: 800; color: var(--primary); margin-bottom: 4px;}
+        .issue-info {
+          display: grid;
+          grid-template-columns: auto auto;
+          column-gap: 5px;
+          row-gap: 2px;
+          align-items: center;
+          font-size: 5.5px;
+          white-space: nowrap;
+        }
+        .i-lbl { color: var(--text-light); font-weight: 700; text-transform: uppercase; }
+        .i-val { color: var(--primary); font-size: 7.5px; font-weight: 800; }
         .status-badge {
-          background: #059669; color: var(--white); font-size: 4.5px; padding: 3px 8px;
-          border-radius: 5px; text-transform: uppercase; font-weight: 800; white-space: nowrap;
+          grid-column: 1/-1;
+          justify-self: start;
+          margin-top: 3px;
+          background: #059669;
+          color: var(--white);
+          font-size: 4.5px;
+          padding: 2px 6px;
+          border-radius: 5px;
+          text-transform: uppercase;
+          font-weight: 800;
+          white-space: nowrap;
         }
 
-        .terms-box { margin-bottom: auto; }
+        .terms-box { margin-bottom: 3px; }
         .terms-box ul { padding-left: 12px; margin: 0; }
         .terms-box li { font-size: 6.5px; color: var(--text-light); font-weight: 500; margin-bottom: 3px; line-height: 1.3;}
 
@@ -1036,9 +1080,11 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
           border: 1px dashed #FECDD3;
           border-radius: 6px;
           text-align: center;
-          padding: 8px;
+          padding: 3px 5px;
           margin-top: 0px;
-          margin-bottom: 25px;
+          margin-bottom: 17px;
+          position: relative;
+          top: -2px;
         }
         .em-lbl { font-size: 6.5px; color: var(--danger); font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;}
         .em-num { font-size: 12px; font-weight: 900; color: #BE123C; margin-top: 2px;}
@@ -1118,8 +1164,11 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
     const photo = t.profilePicture?.url || 'https://placehold.co/400x400/ffffff/64748b?text=No+Photo';
     const tid = t.teacherCode || '';
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://ardm.netlify.app/teacher/${tid}`;
-    const dobFormat = formatIdCardDate(t.dateOfBirth);
+    const dobFormat = formatIdCardFullDate(t.dateOfBirth);
     const joinFormat = formatIdCardDate(t.joiningDate);
+    const issuedFormat = formatIdCardDate(new Date());
+    const joiningYear = t.joiningDate ? new Date(t.joiningDate).getFullYear() : new Date().getFullYear();
+    const validYear = joiningYear && !Number.isNaN(joiningYear) ? joiningYear + 8 : new Date().getFullYear() + 2;
 
     const addr = (t.permanentAddress && (t.permanentAddress.houseNameEn || t.permanentAddress.houseOrRoad || t.permanentAddress.villageEn || t.permanentAddress.village))
       ? t.permanentAddress
@@ -1157,8 +1206,10 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
             <div class="d-lbl">Blood Group</div><div class="d-col">:</div><div class="d-val blood">${formatIdCardBlood(t.bloodGroup)}</div>
             <div class="d-lbl">Date Of Birth</div><div class="d-col">:</div><div class="d-val">${dobFormat}</div>
           </div>
-          <div class="bottom-barcode">
-            <div class="barcode-font">${tid}</div>
+          <div class="signature-area">
+            <img src="${signImg}" alt="Superintendent Signature">
+            <div class="sig-line"></div>
+            <div class="sig-text">Superintendent</div>
           </div>
           <div class="card-footer-color"></div>
         </div>
@@ -1183,8 +1234,12 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
                 <img src="${qrUrl}" alt="QR Code">
               </div>
               <div class="issue-info">
-                <div class="i-lbl">Date Of Join</div>
+                <div class="i-lbl">Joined</div>
                 <div class="i-val">${joinFormat}</div>
+                <div class="i-lbl">Issued</div>
+                <div class="i-val">${issuedFormat}</div>
+                <div class="i-lbl">Valid till</div>
+                <div class="i-val">31 DEC ${validYear}</div>
                 <div class="status-badge">Biometric Device ID: ${formatIdCardBiometricId(t.biometricDeviceId)}</div>
               </div>
             </div>
@@ -1202,7 +1257,8 @@ export const printTeacherIDCards = (teachersToPrint = []) => {
             </div>
           </div>
           <div class="return-footer">
-            If found, please return to the madrasah office.
+            IF FOUND, PLEASE RETURN TO THE MADRASAH OFFICE.
+            <small style="display:block;font:500 7.5px 'Poppins',sans-serif;text-transform:none;letter-spacing:0;margin-top:2px;">01865415088, 01610988489 | ardm.netlify.app</small>
           </div>
         </div>
       </div>

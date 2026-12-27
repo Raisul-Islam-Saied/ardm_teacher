@@ -32,7 +32,8 @@ const { ROLES } = require('../constants/system.constants');
 const {
     previewMonthlyPayrollSms,
     sendMonthlyPayrollSms,
-    getMonthlyPayrollSmsBalance
+    getMonthlyPayrollSmsBalance,
+    sendTestSms
 } = require('../controllers/payrollSms.controller');
 const {
     previewMonthlyPayrollEmail,
@@ -71,6 +72,7 @@ router.put(
     saveMonthlyPayrollSheetEdits
 );
 router.get('/sms/balance', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), getMonthlyPayrollSmsBalance);
+router.post('/sms/test', restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN), sendTestSms);
 router.post(
     '/sms/preview',
     restrictTo(ROLES.SUPER_ADMIN, ROLES.ADMIN),
