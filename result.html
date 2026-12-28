@@ -1401,6 +1401,30 @@ body.rs-locked .rs-login { display: block; }
 .rs-sk { height: 62px; border-radius: 16px; margin-bottom: 10px; background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 37%, #f1f5f9 63%); background-size: 400% 100%; animation: rsSk 1.3s ease infinite; }
 @keyframes rsSk { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 @media (prefers-reduced-motion: reduce) { .rs-sk, .rs-tab-thumb, .rs-panel, .wrap.rs-dash-mode .rs-dash { animation: none !important; transition: none !important; } }
+/* ===== RS: ক্লাস ড্যাশবোর্ড (ধাপ ৮) ===== */
+.rs-b.pri { border: 0; color: #fff; background: linear-gradient(135deg, #0f766e, #064e3b); box-shadow: 0 8px 18px rgba(6,78,59,.26); }
+.rs-b[disabled] { opacity: .45; cursor: not-allowed; }
+.rs-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.rs-stat div { padding: 12px 6px; text-align: center; border-radius: 14px; background: #f8fafc; font-size: 11.5px; font-weight: 800; color: #64748b; }
+.rs-stat b { display: block; font-size: 20px; color: #0f766e; }
+/* ===== RS: ফাইনাল রেজাল্ট বার (ধাপ ৯) ===== */
+.rs-fbar { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 9000; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #0f766e, #064e3b); box-shadow: 0 18px 40px rgba(0,0,0,.35); max-width: 640px; margin: 0 auto; }
+.rs-fbar span { flex: 1; font-size: 13px; font-weight: 800; line-height: 1.4; }
+.rs-fbar .rs-b { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.3); } .rs-fbar .rs-b.pri { background: #fff; color: #064e3b; box-shadow: none; }
+/* ===== RS: অ্যাডমিন ফর্ম (ধাপ ১০) ===== */
+.rs-form label { display: block; margin: 12px 0 5px; font-size: 12.5px; font-weight: 800; color: #475569; }
+.rs-form input[type=text], .rs-form input[type=number], .rs-form input[type=date], .rs-form select { width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid #dbe4ea; border-radius: 13px; background: #f8fafc; font-family: inherit; font-size: 15px; font-weight: 700; color: #0f172a; }
+.rs-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rs-sw { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; margin-top: 12px; border-radius: 14px; background: #f8fafc; font-size: 13.5px; font-weight: 800; }
+.rs-sw input { width: 22px; height: 22px; accent-color: #0f766e; }
+.rs-plan { margin-top: 8px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 14px; }
+.rs-plan .row { display: grid; grid-template-columns: 1fr 80px; gap: 8px; margin-top: 8px; }
+/* ===== RS: ক্লাস ওভারভিউ (ধাপ ১১) ===== */
+.rs-cls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rs-cls button { text-align: left; padding: 12px; border: 1.5px solid #e2e8f0; border-radius: 16px; background: #fff; font-family: inherit; cursor: pointer; }
+.rs-cls button.done { border-color: #5eead4; background: #f0fdfa; }
+.rs-cls b { display: block; font-size: 15px; font-weight: 900; color: #0f172a; } .rs-cls span { font-size: 11.5px; font-weight: 700; color: #64748b; }
+.rs-bar { height: 6px; margin-top: 8px; border-radius: 9px; background: #e2e8f0; overflow: hidden; } .rs-bar i { display: block; height: 100%; background: linear-gradient(90deg, #14b8a6, #0f766e); }
 /* RS:CSS */
 /* TTS Active Row Highlight */
 .tts-active td {
@@ -2432,6 +2456,307 @@ const RS = (() => {
   });
 
   if (RS.session.has()) mount(RS.session.user());
+})();
+</script>
+
+<script>
+/* ===== RS CLASS: ক্লাস টিচারের ড্যাশবোর্ড (ধাপ ৮) ===== */
+(() => {
+  const { api, esc, bn } = RS, D = RS.dash;
+  const empty = (ico, t, s) => `<div class="rs-empty"><div class="rs-empty-ico">${ico}</div><h3>${t}</h3><p>${s || ''}</p></div>`;
+  const winOpen = () => RS.exam.status() === 'open' || RS.exam.isAdmin();
+  const need = (fn) => (RS.work && RS.work[fn]) || (() => RS.ui.toast('এই সুবিধা পরের ধাপে যোগ হবে', 'warn'));
+
+  function waText(s) {
+    let t = `শ্রেণি: ${s.classBn}\nবিষয়: ${s.subject.name}\nপূর্ণমান: ${bn(s.subject.full)}\n\n`;
+    s.entries.forEach((e, i) => { t += `${bn(i + 1)}. ${e.nameBn || e.nameEn} (Roll: ${bn(e.roll)}) - ${bn(e.mark)}\n`; });
+    const h = typeof generateSmartHash === 'function' ? generateSmartHash(t.trim()) : '';
+    return t + (h ? `\n🔒 সিকিউরিটি কোড: [${h}]` : '');
+  }
+
+  const cards = (subs) => subs.length ? subs.map((s) => `<div class="rs-scard" data-id="${s._id}"><div class="rs-sub-h">${esc(s.subject.name)}<span class="rs-pill ${s.locked ? 'lk' : 'ok'}">${s.locked ? '🔒 লক' : 'খোলা'}</span></div>
+    <div class="rs-sub-m">${esc(s.submittedBy && s.submittedBy.name || '')} · ${bn(s.count)} জন · ${esc(RS.fmtTime(s.updatedAt || s.submittedAt))}</div>
+    <div class="rs-btnrow"><button class="rs-b" data-a="view">নম্বর ▾</button>${s.locked ? '' : '<button class="rs-b" data-a="edit">এডিট</button>'}<button class="rs-b" data-a="lock">${s.locked ? 'আনলক' : 'লক করুন'}</button><button class="rs-b" data-a="copy">কপি</button><button class="rs-b dan" data-a="del">ডিলিট</button></div>
+    <div class="rs-sub-v"></div></div>`).join('') : empty('📭', 'কোনো বিষয় জমা পড়েনি', 'শিক্ষকরা জমা দিলে এখানে দেখাবে।');
+
+  async function classDetail(el, classBn, back) {
+    const a = RS.exam.active;
+    if (!a) { el.innerHTML = empty('🕊️', 'কোনো পরীক্ষা চালু নেই'); return; }
+    if (!winOpen()) { el.innerHTML = empty('⏰', 'এখন কিছু দেখানোর নেই', 'সময়সীমার বাইরে তালিকা খালি থাকে।'); return; }
+    el.innerHTML = D.skeleton(3);
+    const reload = () => classDetail(el, classBn, back);
+    try {
+      const d = await api.get('/class/' + encodeURIComponent(classBn) + RS.qs({ examCode: a.examCode, year: a.year }));
+      const subs = d.submissions, fin = d.final, locked = subs.filter((s) => s.locked).length;
+      el.innerHTML = `${back ? '<button class="rs-b" id="rsBack" style="margin-bottom:12px">‹ সব ক্লাস</button>' : ''}<div class="rs-sub-h" style="margin-bottom:12px">${esc(classBn)} শ্রেণি · ${esc(a.examName)}</div>
+        <div class="rs-stat"><div><b>${bn(subs.length)}</b>জমা হয়েছে</div><div><b>${bn(locked)}</b>লক</div><div><b>${fin ? '✅' : '—'}</b>${fin ? 'কনফার্মড' : 'রেজাল্ট বাকি'}</div></div>
+        ${fin ? `<div class="rs-scard"><div class="rs-sub-h">ফাইনাল রেজাল্ট <span class="rs-pill ok">কনফার্মড</span></div><div class="rs-sub-m">${bn(fin.count)} জন · ${esc(RS.fmtTime(fin.confirmedAt))}</div><div class="rs-btnrow"><button class="rs-b" id="rsFEdit">এডিট</button>${RS.exam.isAdmin() ? '<button class="rs-b dan" id="rsFUn">আনকনফার্ম</button>' : ''}</div></div>` : ''}
+        <div class="rs-btnrow" style="margin:0 0 12px"><button class="rs-b" id="rsLockAll" ${subs.some((s) => !s.locked) ? '' : 'disabled'}>সব লক করুন</button><button class="rs-b pri" id="rsMakeFinal" ${subs.length && !fin ? '' : 'disabled'}>ফাইনাল রেজাল্ট তৈরি করুন</button></div>
+        <div id="rsCList">${cards(subs)}</div>`;
+      const $ = (id) => el.querySelector('#' + id);
+      if ($('rsBack')) $('rsBack').onclick = () => D.refresh();
+      $('rsLockAll').onclick = async () => { try { await Promise.all(subs.filter((s) => !s.locked).map((s) => api.patch('/submissions/' + s._id + '/lock', { locked: true }))); reload(); } catch (e) { RS.ui.toast(e.message, 'danger'); } };
+      $('rsMakeFinal').onclick = () => need('startFinal')(classBn);
+      if ($('rsFEdit')) $('rsFEdit').onclick = () => need('editFinal')(classBn);
+      if ($('rsFUn')) $('rsFUn').onclick = async () => { if (await RS.ui.confirm({ icon: '🔓', title: 'আনকনফার্ম করবেন?', desc: 'ফাইনাল রেজাল্ট মুছে বিষয়গুলো আবার এডিটযোগ্য হবে।', confirmText: 'আনকনফার্ম' })) { try { await api.del('/final/' + fin._id); reload(); } catch (e) { RS.ui.toast(e.message, 'danger'); } } };
+      $('rsCList').onclick = async (ev) => {
+        const b = ev.target.closest('[data-a]'); if (!b) return;
+        const card = b.closest('.rs-scard'), id = card.dataset.id;
+        try {
+          if (b.dataset.a === 'view') {
+            const box = card.querySelector('.rs-sub-v');
+            if (box.innerHTML) { box.innerHTML = ''; return; }
+            const { submission: s } = await api.get('/submissions/' + id);
+            box.innerHTML = `<table class="rs-tbl"><tr><th>রোল</th><th>নাম</th><th>মার্ক</th></tr>${s.entries.map((e) => `<tr><td>${bn(e.roll)}</td><td>${esc(e.nameBn || e.nameEn)}</td><td>${bn(e.mark)}</td></tr>`).join('')}</table>`;
+          } else if (b.dataset.a === 'edit') need('edit')(id);
+          else if (b.dataset.a === 'lock') { await api.patch('/submissions/' + id + '/lock', { locked: b.textContent.trim() === 'লক করুন' }); reload(); }
+          else if (b.dataset.a === 'copy') { const { submission: s } = await api.get('/submissions/' + id); await navigator.clipboard.writeText(waText(s)); RS.ui.toast('WhatsApp-ফরম্যাটে কপি হয়েছে'); }
+          else if (b.dataset.a === 'del' && await RS.ui.confirm({ icon: '🗑️', danger: true, title: 'জমা ডিলিট করবেন?', desc: 'ডিলিট করলে শিক্ষক আবার জমা দিতে পারবেন।', confirmText: 'ডিলিট' })) { await api.del('/submissions/' + id); RS.ui.toast('ডিলিট হয়েছে'); reload(); }
+        } catch (e) { RS.ui.toast(e.message, 'danger'); }
+      };
+    } catch (e) { el.innerHTML = empty('⚠️', 'লোড করা যায়নি', esc(e.message)); }
+  }
+  D.classDetail = classDetail;
+  D.register({ key: 'class', title: (u) => 'আমার ক্লাস · ' + ((u && u.assignedClass) || ''), icon: D.ICON.cls, order: 2, roles: ['classTeacher'], render: (el, c) => classDetail(el, c.user.assignedClass) });
+})();
+</script>
+
+<script>
+/* ===== RS FINAL: ফাইনাল রেজাল্ট তৈরি, গ্রেস ও সেভ (ধাপ ৯) ===== */
+(() => {
+  const { api, esc, bn, LS } = RS;
+  const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+  const legacy = (rows) => rows.map((r) => ({ ID: r.id, Roll: r.roll, StudentNameEn: r.name, StudentNameBn: r.nameBn, ClassBn: r.class }));
+  const reopen = (c) => { RS.ctx.set(c); localStorage.setItem('rs_tab_v1', 'entry'); location.reload(); };
+
+  RS.work = Object.assign(RS.work || {}, {
+    /* জমা হওয়া সব বিষয় থেকে ক্লাসের ফাইনাল রেজাল্ট তৈরি (গ্রেস শুধু এখানে) */
+    async startFinal(classBn) {
+      try {
+        const q = RS.exam.active;
+        const d = await api.get('/class/' + encodeURIComponent(classBn) + RS.qs({ examCode: q.examCode, year: q.year, withEntries: 1 }));
+        const subs = d.submissions.slice().sort((a, b) => (a.subject.order ?? 99) - (b.subject.order ?? 99));
+        if (!subs.length) { RS.ui.toast('কোনো জমা নেই', 'warn'); return; }
+        const roster = await RS.loadRoster(classBn, q.year), marks = {}, g = q.grace || {};
+        let missing = 0, lifted = 0;
+        roster.forEach((st) => {
+          marks[st.ID] = subs.map((s) => {
+            const e = s.entries.find((x) => String(x.studentCode) === String(st.ID));
+            if (!e) { missing++; return 0; }
+            let m = Number(e.mark); const full = s.subject.full, pct = m / full * 100;
+            if (g.enabled && pct >= Number(g.thresholdPercent) && pct < 33) { m = Math.ceil(full * 0.33 - 1e-9); lifted++; }
+            return m;
+          });
+        });
+        const ok = await RS.ui.confirm({
+          icon: '🏁', title: 'ফাইনাল রেজাল্ট তৈরি করবেন?',
+          desc: `বিষয় (${bn(subs.length)}টি): ${subs.map((s) => s.subject.name).join(', ')}\nছাত্র: ${bn(roster.length)} জন` + (missing ? `\n⚠️ ${bn(missing)}টি নম্বর পাওয়া যায়নি (০ ধরা হবে)` : '') + (lifted ? `\n⭐ গ্রেস প্রয়োগ: ${bn(lifted)}টি নম্বর` : ''),
+          confirmText: 'তৈরি করুন'
+        });
+        if (!ok) return;
+        RS.clearDraft();
+        set(LS.subs, subs.map((s) => ({ name: s.subject.name, short: s.subject.short || '', full: s.subject.full })));
+        set(LS.fetched, roster); set(LS.swMode, '1'); set(LS.swMarks, marks); set(LS.swIdx, String(subs.length - 1));
+        reopen({ mode: 'final', classBn, examCode: q.examCode, year: q.year, grace: { lifted, missing } });
+      } catch (e) { RS.ui.toast(e.message, 'danger'); }
+    },
+    /* কনফার্মড ফাইনাল আবার এডিট (CSV আপলোডের পরের অবস্থার মতো) */
+    async editFinal(classBn) {
+      try {
+        const q = RS.exam.active;
+        const { final: f } = await api.get('/final' + RS.qs({ classBn, examCode: q.examCode, year: q.year }));
+        RS.clearDraft();
+        set(LS.subs, f.subjects); set(LS.stds, f.rows); set(LS.fetched, legacy(f.rows)); set(LS.swMode, '0'); set(LS.csv, '1');
+        reopen({ mode: 'finalEdit', id: f._id, classBn, examCode: q.examCode, year: q.year });
+      } catch (e) { RS.ui.toast(e.message, 'danger'); }
+    }
+  });
+
+  async function saveFinal(c) {
+    const rows = allStudents.map((r) => ({ id: String(r.id), name: r.name, nameBn: r.nameBn || '', class: r.class || c.classBn, roll: r.roll, marks: r.marks, total: r.total, gpa: r.gpa, grade: r.grade, isPass: r.isPass, failCount: r.failCount, full: r.full, avg: r.avg, tgp: r.tgp, merit: r.merit }));
+    const body = { examCode: c.examCode, year: Number(c.year), classBn: c.classBn, subjects: selectedSubjects, rows, grace: c.grace || null };
+    const res = await RS.ui.modal({
+      icon: '🔐', title: 'ফাইনাল রেজাল্ট সেভ', desc: `${c.classBn} · ${bn(rows.length)} জনের রেজাল্ট সার্ভারে সেভ ও কনফার্ম হবে। বিষয়গুলো লক হয়ে যাবে।`, password: true, confirmText: 'সেভ করুন',
+      onConfirm: (password) => (c.mode === 'finalEdit' ? api.put('/final/' + c.id, Object.assign(body, { password })) : api.post('/final', Object.assign(body, { password })))
+    });
+    if (!res) return;
+    await RS.ui.info({ icon: '✅', title: 'ফাইনাল রেজাল্ট সংরক্ষিত', desc: 'রেজাল্ট কনফার্ম হয়েছে।', confirmText: 'ঠিক আছে' });
+    RS.clearDraft(); RS.goDash(RS.role.isAdmin(RS.session.user()) ? 'overview' : 'class');
+  }
+
+  function finalBar() {
+    const old = document.getElementById('rsFinalBar'); if (old) old.remove();
+    const c = RS.ctx.get();
+    if (!c || !['final', 'finalEdit'].includes(c.mode) || !RS.session.has() || typeof allStudents === 'undefined' || !allStudents.length || (typeof subjectWiseMode !== 'undefined' && subjectWiseMode)) return;
+    const d = document.createElement('div'); d.id = 'rsFinalBar'; d.className = 'rs-fbar';
+    d.innerHTML = `<span>${esc(c.classBn)} · ফাইনাল রেজাল্ট ${c.mode === 'finalEdit' ? '(এডিট)' : 'প্রস্তুত'}</span><button class="rs-b" id="rsFCancel">বাতিল</button><button class="rs-b pri" id="rsFSave">সেভ করুন</button>`;
+    document.body.appendChild(d);
+    d.querySelector('#rsFCancel').onclick = async () => { if (await RS.ui.confirm({ icon: '↩️', title: 'বাতিল করবেন?', desc: 'এই কাজের অসম্পূর্ণ অংশ মুছে যাবে।', confirmText: 'বাতিল করুন' })) { RS.clearDraft(); RS.goDash(); } };
+    d.querySelector('#rsFSave').onclick = () => saveFinal(c);
+  }
+  document.addEventListener('rs:tab', finalBar);
+  document.addEventListener('rs:exam', finalBar);
+  document.addEventListener('rs:logout', () => { const e = document.getElementById('rsFinalBar'); if (e) e.remove(); });
+
+  /* রিলোডের পর ফাইনাল মোডে নিজে থেকে রেজাল্ট তৈরি */
+  window.addEventListener('load', () => setTimeout(() => {
+    const c = RS.ctx.get();
+    if (c && c.mode === 'final' && RS.session.has() && typeof subjectWiseMode !== 'undefined' && subjectWiseMode && typeof generateSubjectWiseFinalResult === 'function') {
+      try { generateSubjectWiseFinalResult(); } catch (e) { RS.ui.toast('ফাইনাল তৈরি করা যায়নি: ' + e.message, 'danger'); }
+    }
+    finalBar();
+  }, 600));
+})();
+</script>
+
+<script>
+/* ===== RS ADMIN: পরীক্ষা কন্ট্রোল ও বার্ষিক গড়ের নিয়ম (ধাপ ১০) ===== */
+(() => {
+  const { api, esc, bn } = RS, D = RS.dash;
+  const NAMES = ['১ম সাময়িক', '২য় সাময়িক', '৩য় সাময়িক', 'অর্ধবার্ষিক', 'বার্ষিক'];
+  const slug = (n, y) => (y + '-' + String(n).trim().replace(/\s+/g, '_'));
+
+  D.register({
+    key: 'exam', title: 'পরীক্ষা কন্ট্রোল', icon: D.ICON.exam, order: 3, roles: ['admin'],
+    async render(el) {
+      const a = RS.exam.active || { examName: '', year: new Date().getFullYear(), startDate: '', endDate: '', grace: { enabled: false, thresholdPercent: 28 }, annual: {} };
+      const annual = JSON.parse(JSON.stringify(a.annual || {}));
+      let known = [];
+      try { known = (await api.get('/exams')).exams || []; } catch (e) {}
+      el.innerHTML = `<div class="rs-form"><datalist id="rsNames">${NAMES.map((n) => `<option value="${n}">`).join('')}</datalist>
+        <label>পরীক্ষার নাম</label><input type="text" id="xName" list="rsNames" value="${esc(a.examName)}" placeholder="যেমন: অর্ধবার্ষিক">
+        <div class="two"><div><label>সাল</label><input type="number" id="xYear" value="${a.year}"></div><div><label>পরীক্ষা কোড</label><input type="text" id="xCode" value="${esc(a.examCode || '')}" placeholder="অটো"></div></div>
+        <div class="two"><div><label>রেজাল্ট তৈরি শুরু</label><input type="date" id="xStart" value="${a.startDate}"></div><div><label>শেষ তারিখ</label><input type="date" id="xEnd" value="${a.endDate}"></div></div>
+        <div class="rs-sw"><span>⭐ গ্রেস (পাস করিয়ে দেওয়া)</span><input type="checkbox" id="xGrace" ${a.grace && a.grace.enabled ? 'checked' : ''}></div>
+        <div id="xGraceBox" style="${a.grace && a.grace.enabled ? '' : 'display:none'}"><label>কত শতাংশ বা তার বেশি পেলে ৩৩% করে দেওয়া হবে</label><input type="number" id="xTh" min="1" max="32" value="${a.grace ? a.grace.thresholdPercent : 28}"></div>
+        <div class="rs-sw"><span>📊 গড় রেজাল্ট (বার্ষিক)</span><input type="checkbox" id="xAnn" ${Object.keys(annual).length ? 'checked' : ''}></div>
+        <div id="xAnnBox"></div>
+        <div class="rs-btnrow"><button class="rs-b pri" id="xSave" style="flex:1;height:48px">সংরক্ষণ করুন</button>${RS.exam.active ? '<button class="rs-b dan" id="xClear" style="height:48px">পরীক্ষা বন্ধ করুন</button>' : ''}</div></div>`;
+      const $ = (id) => el.querySelector('#' + id);
+      $('xGrace').onchange = () => { $('xGraceBox').style.display = $('xGrace').checked ? '' : 'none'; };
+
+      function planUi() {
+        const box = $('xAnnBox');
+        if (!$('xAnn').checked) { box.innerHTML = ''; return; }
+        box.innerHTML = `<datalist id="rsKnown">${known.map((k) => `<option value="${esc(k.examCode)}">${esc(k.examName)} ${k.year}</option>`).join('')}</datalist>` + RS.CLASSES.map((c) => {
+          const p = annual[c], n = p ? p.components.length : 0;
+          return `<div class="rs-plan" data-c="${c}"><b>${c}</b><select data-n><option value="0"${!n ? ' selected' : ''}>বন্ধ</option><option value="2"${n === 2 ? ' selected' : ''}>২টি পরীক্ষা থেকে</option><option value="3"${n === 3 ? ' selected' : ''}>৩টি পরীক্ষা থেকে</option></select>${n ? p.components.map((x, i) => i < n - 1 ? `<div class="row"><input type="text" list="rsKnown" data-code="${i}" value="${esc(x.examCode)}" placeholder="আগের পরীক্ষার কোড"><input type="number" data-pct="${i}" value="${x.percent}" min="1" max="99"></div>` : `<div class="row"><input type="text" value="এই পরীক্ষা" disabled><input type="number" data-last value="${x.percent}" disabled></div>`).join('') : ''}</div>`;
+        }).join('');
+        box.querySelectorAll('.rs-plan').forEach((pl) => {
+          const c = pl.dataset.c;
+          pl.querySelector('[data-n]').onchange = (ev) => {
+            const n = Number(ev.target.value);
+            annual[c] = n ? { components: Array.from({ length: n }, (_, i) => ({ examCode: '', percent: i < n - 1 ? Math.floor(100 / n) : 100 - Math.floor(100 / n) * (n - 1) })) } : undefined;
+            if (!n) delete annual[c]; planUi();
+          };
+          pl.querySelectorAll('[data-pct]').forEach((inp) => { inp.oninput = () => { const sum = [...pl.querySelectorAll('[data-pct]')].reduce((s, x) => s + Number(x.value || 0), 0); pl.querySelector('[data-last]').value = 100 - sum; }; });
+        });
+      }
+      $('xAnn').onchange = () => { if (!$('xAnn').checked) Object.keys(annual).forEach((k) => delete annual[k]); planUi(); };
+      planUi();
+
+      $('xSave').onclick = async () => {
+        const name = $('xName').value.trim(), year = Number($('xYear').value), s = $('xStart').value, e = $('xEnd').value;
+        if (!name || !year || !s || !e) return RS.ui.toast('নাম, সাল ও দুটি তারিখই দিন', 'warn');
+        if (s > e) return RS.ui.toast('শুরুর তারিখ শেষ তারিখের আগে হতে হবে', 'warn');
+        const plans = {};
+        for (const pl of el.querySelectorAll('.rs-plan')) {
+          const comps = [], codes = [...pl.querySelectorAll('[data-code]')], pcts = [...pl.querySelectorAll('[data-pct]')];
+          if (!codes.length) continue;
+          let sum = 0;
+          for (let i = 0; i < codes.length; i++) { const code = codes[i].value.trim(), pc = Number(pcts[i].value); if (!code || !(pc > 0)) return RS.ui.toast(`${pl.dataset.c}: পরীক্ষা কোড ও শতাংশ দিন`, 'warn'); sum += pc; comps.push({ examCode: code, percent: pc }); }
+          if (sum >= 100) return RS.ui.toast(`${pl.dataset.c}: শতাংশের যোগফল ১০০-এর কম হতে হবে`, 'warn');
+          comps.push({ examCode: $('xCode').value.trim() || slug(name, year), percent: 100 - sum }); plans[pl.dataset.c] = { components: comps };
+        }
+        try {
+          await api.put('/exam/active', { examName: name, examCode: $('xCode').value.trim() || slug(name, year), year, startDate: s, endDate: e, grace: { enabled: $('xGrace').checked, thresholdPercent: Number($('xTh').value) || 28 }, annual: plans });
+          await RS.exam.load(); RS.ui.toast('পরীক্ষা সংরক্ষিত ও চালু হয়েছে'); D.refresh();
+        } catch (ex) { RS.ui.toast(ex.message, 'danger'); }
+      };
+      if ($('xClear')) $('xClear').onclick = async () => { if (await RS.ui.confirm({ icon: '🕊️', danger: true, title: 'পরীক্ষা বন্ধ করবেন?', desc: 'বন্ধ করলে সবাই আবার ফ্রি মোডে কাজ করবে।', confirmText: 'বন্ধ করুন' })) { try { await api.del('/exam/active'); await RS.exam.load(); D.refresh(); } catch (ex) { RS.ui.toast(ex.message, 'danger'); } } };
+    }
+  });
+})();
+</script>
+
+<script>
+/* ===== RS OVERVIEW + বার্ষিক গড় (ধাপ ১১) ===== */
+(() => {
+  const { api, esc, bn } = RS, D = RS.dash;
+  const empty = (ico, t, s) => `<div class="rs-empty"><div class="rs-empty-ico">${ico}</div><h3>${t}</h3><p>${s || ''}</p></div>`;
+
+  D.register({
+    key: 'overview', title: 'ক্লাস ওভারভিউ', icon: D.ICON.overview, order: 2, roles: ['admin'],
+    async render(el) {
+      const a = RS.exam.active;
+      if (!a) { el.innerHTML = empty('🕊️', 'কোনো পরীক্ষা চালু নেই', 'আগে "পরীক্ষা কন্ট্রোল" থেকে পরীক্ষা চালু করুন।'); return; }
+      el.innerHTML = D.skeleton(4);
+      try {
+        const d = await api.get('/overview' + RS.qs({ examCode: a.examCode, year: a.year })), by = {};
+        d.classes.forEach((c) => { by[c.classBn] = c; });
+        const done = d.classes.filter((c) => c.finalConfirmed).length;
+        el.innerHTML = `<div class="rs-stat"><div><b>${bn(done)}/${bn(RS.CLASSES.length)}</b>রেজাল্ট তৈরি</div><div><b>${bn(d.classes.reduce((s, c) => s + c.submitted, 0))}</b>মোট জমা</div><div><b>${bn(d.classes.reduce((s, c) => s + c.locked, 0))}</b>মোট লক</div></div>
+          <div class="rs-cls">${RS.CLASSES.map((c) => { const x = by[c] || { submitted: 0, locked: 0, finalConfirmed: false }; return `<button data-c="${c}" class="${x.finalConfirmed ? 'done' : ''}"><b>${c}</b><span>${bn(x.submitted)} জমা · ${bn(x.locked)} লক${x.finalConfirmed ? ' · ✅' : ''}</span><div class="rs-bar"><i style="width:${x.finalConfirmed ? 100 : Math.min(90, x.submitted * 12)}%"></i></div></button>`; }).join('')}</div>`;
+        el.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => D.classDetail(el, b.dataset.c, true); });
+      } catch (e) { el.innerHTML = empty('⚠️', 'লোড করা যায়নি', esc(e.message)); }
+    }
+  });
+
+/* গড় রেজাল্ট: শিটের বদলে সার্ভারের কনফার্মড ফাইনাল থেকে লোড */
+  const csvOf = (subjects, rows) => {
+    const top = Math.max(0, ...rows.map((r) => r.total));
+    const head = ['SL', 'ID', 'Name', 'NameBn', 'Roll', 'Class'].concat(subjects.map((s) => `${s.short} [${s.full}]`), ['Total Marks', 'Average (%)', 'Full Marks', 'Highest Mark', 'Total GP', 'GPA', 'Grade', 'Merit Position', 'Status']);
+    return [head.join(',')].concat(rows.map((r, i) => [i + 1, r.id, `"${r.name}"`, `"${r.nameBn || ''}"`, r.roll, r.class || ''].concat(r.marks, [r.total, r.avg, r.full, top, r.tgp, Number(r.gpa).toFixed(2), r.grade, r.merit, r.isPass ? 'Pass' : `Fail(${r.failCount})`]).join(','))).join('\n');
+  };
+  RS.buildCsv = csvOf;
+  document.addEventListener('DOMContentLoaded', () => {
+    window.loadAllTermsFromServer = async function () {
+      const clsBn = document.getElementById('merge-load-class').value, yr = document.getElementById('merge-load-year').value;
+      if (!clsBn || !yr) { showModalMsg('আগে ক্লাস ও সাল সিলেক্ট করুন', 'warn'); return; }
+      const ann = RS.exam.active && RS.exam.active.annual, plan = ann && ann[clsBn];
+      if (ann && Object.keys(ann).length && !plan) { showModalMsg('⚠️ এই ক্লাসের জন্য গড় রেজাল্ট বন্ধ আছে (অ্যাডমিন সেটিং)।', 'warn'); return; }
+      showModalMsg('⏳ সার্ভার থেকে ডাটা লোড হচ্ছে...', 'info');
+      try {
+        const { finals } = await api.get('/finals' + RS.qs({ classBn: clsBn, year: yr }));
+        const found = [], missing = [];
+        for (let i = 0; i < mergeType; i++) {
+          const term = (mergeType === 2 ? ['অর্ধবার্ষিক', 'বার্ষিক'] : ['১ম সাময়িক', '২য় সাময়িক', '৩য় সাময়িক'])[i];
+          const nm = getExamNameForTerm(mergeType, i).toLowerCase();
+          const f = plan && plan.components[i] ? finals.find((x) => x.examCode === plan.components[i].examCode) : finals.find((x) => (x.examName + ' ' + x.examCode).toLowerCase().includes(nm));
+          if (!f) { missing.push(term); continue; }
+          mergeServerText[i] = csvOf(f.subjects, f.rows); delete mergeFiles[i]; found.push(term);
+          const label = document.getElementById(`lbl-merge-${i}`);
+          if (label) { label.innerHTML = `✅ সার্ভার থেকে লোড হয়েছে (${f.examName})`; label.style.cssText += ';border-color:#10b981;color:#047857;background:#d1fae5'; }
+        }
+        if (plan) plan.components.slice(0, mergeType - 1).forEach((c, i) => { const inp = document.getElementById(`pct-merge-${i}`); if (inp) { inp.value = c.percent; inp.dispatchEvent(new Event('input', { bubbles: true })); } });
+        if (plan && plan.components.length !== mergeType) showModalMsg(`⚠️ অ্যাডমিন এই ক্লাসে ${bn(plan.components.length)}টি পরীক্ষা ঠিক করেছেন, আপনি ${bn(mergeType)}টি বেছেছেন।`, 'warn');
+        else if (!found.length) showModalMsg('⚠️ সার্ভারে এই ক্লাস/সালের কনফার্মড রেজাল্ট পাওয়া যায়নি।', 'warn');
+        else if (missing.length) showModalMsg(`✅ লোড: ${found.join(', ')}<br>⚠️ পাওয়া যায়নি: ${missing.join(', ')}`, 'warn');
+        else showModalMsg('✅ সবগুলো পরীক্ষা সার্ভার থেকে লোড হয়েছে!', 'success');
+      } catch (e) { showModalMsg('❌ সার্ভার থেকে লোড করতে সমস্যা: ' + e.message, 'error'); }
+    };
+  });
+})();
+</script>
+
+<script>
+/* ===== RS POLISH: ডিভাইসে ইউজার বদলালে ড্রাফট সুরক্ষা ও তাজা তথ্য (ধাপ ১২) ===== */
+(() => {
+  const uidOf = (u) => String((u && u._id) || '');
+  /* অন্য শিক্ষক একই ফোনে লগইন করলে আগের জনের অসম্পূর্ণ ড্রাফট সরিয়ে দেওয়া */
+  document.addEventListener('rs:login', (e) => {
+    const uid = uidOf(e.detail.user), last = localStorage.getItem('rs_last_uid');
+    localStorage.setItem('rs_last_uid', uid);
+    if (last && last !== uid && (localStorage.getItem(RS.LS.subs) || localStorage.getItem(RS.LS.ctx))) { RS.clearDraft(); location.reload(); }
+  });
+  if (RS.session.has() && !localStorage.getItem('rs_last_uid')) localStorage.setItem('rs_last_uid', uidOf(RS.session.user()));
+
+  /* অ্যাপে ফিরে এলে (ট্যাব/ফোন আনলক) চালু পরীক্ষার তথ্য নতুন করে আনা */
+  let t = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !RS.session.has() || Date.now() - t < 60000) return;
+    t = Date.now(); RS.exam.load().then(() => RS.dash.refreshActive && RS.dash.refreshActive());
+  });
 })();
 </script>
 
