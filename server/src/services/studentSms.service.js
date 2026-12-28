@@ -51,14 +51,13 @@ const sendAdmissionSms = async (student) => {
 };
 
 const sendStudentEditSms = async (student) => {
-    const { masterEnabled, student: policy } = await getStudentSmsSettings();
-    if (!masterEnabled || !policy.onEditSms) return false;
-    return sendStudentSms({
-        phone: student.phone,
-        message: `Profile updated: ${toSmsStudentName(student)}, ID:${student.studentCode}. Class:${student.classEn || student.classBn}, Roll:${student.roll}. If incorrect, contact office. -${INSTITUTION_NAME}`
-    });
+const { masterEnabled, student: policy } = await getStudentSmsSettings();
+if (!masterEnabled || !policy.onEditSms) return false;
+return sendStudentSms({
+phone: student.phone,
+message: "Profile Updated: ${toSmsStudentName(student)}, ID:${student.studentCode}, Class:${student.classEn || student.classBn}, Roll:${student.roll}. Verify: https://ardm.netlify.app/${student.studentCode} -${INSTITUTION_NAME}"
+});
 };
-
 const sendPromotionSms = async (student, targetSession, resultStatus = 'Promoted') => {
     const { masterEnabled, student: policy } = await getStudentSmsSettings();
     if (!masterEnabled || !policy.onPromoteSms) return false;
