@@ -57,7 +57,7 @@ const sendStudentEditSms = async (student) => {
 
     return sendStudentSms({
         phone: student.phone,
-        message: `Profile Updated: ${toSmsStudentName(student)}, ID:${student.studentCode}, Class:${student.classEn || student.classBn}, Roll:${student.roll}. Verify: https://ardm.netlify.app/${student.studentCode} -${INSTITUTION_NAME}`
+        message: `Profile Updated: ${toSmsStudentName(student)}, ID:${student.studentCode}, Class:${student.classEn || student.classBn}, Roll:${student.roll}. Verify: ardm.netlify.app/${student.studentCode} -${INSTITUTION_NAME}`
     });
 };
 const sendPromotionSms = async (student, targetSession, resultStatus = 'Promoted') => {
