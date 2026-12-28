@@ -46,13 +46,12 @@ const sendAdmissionSms = async (student) => {
     if (!masterEnabled || !policy.onRegisterSms) return false;
     return sendStudentSms({
         phone: student.phone,
-        message: `Welcome! ${toSmsStudentName(student)} is admitted. 
+        message: `${toSmsStudentName(student)} is admitted. 
         ID: ${student.studentCode}
         Class: ${student.classEn || student.classBn}
         Roll: ${student.roll}
-        Session: ${student.session}
         Bio ID: #${student.biometricDeviceId}
-    	Verify: ardm.netlify.app/${student.studentCode}
+    	Details: ardm.netlify.app/${student.studentCode}
         -${INSTITUTION_NAME}`
     });
 };
