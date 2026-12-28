@@ -260,7 +260,9 @@ const registerStudent = asyncHandler(async (req, res) => {
         targetId: String(student._id),
         description: `${migratedFromSheet ? 'পুরনো শিট থেকে মাইগ্রেট' : 'নতুন শিক্ষার্থী ভর্তি'}: ${student.fullNameBng} (ID: ${student.studentCode}, শ্রেণি: ${student.classBn}, রোল: ${student.roll})`
     });
-    await sendAdmissionSms(student).catch(() => {});
+    sendAdmissionSms(student).catch((error) => {
+    console.error('STUDENT_ADMISSION_SMS_FAILED:', error.message);
+});
 
     return res.status(201).json(new ApiResponse(
         201,
@@ -575,8 +577,10 @@ const updateStudent = asyncHandler(async (req, res) => {
         description: `শিক্ষার্থীর তথ্য হালনাগাদ: ${student.fullNameBng} (ID: ${student.studentCode})`
     });
     if (informationChanged) {
-        await sendStudentEditSms(student).catch(() => {});
-    }
+    sendStudentEditSms(student).catch((error) => {
+        console.error('STUDENT_EDIT_SMS_FAILED:', error.message);
+    });
+}
 
     return res.status(200).json(new ApiResponse(200, 'শিক্ষার্থীর তথ্য সফলভাবে হালনাগাদ হয়েছে!', student));
 });
@@ -723,7 +727,9 @@ const promoteStudentsBulk = asyncHandler(async (req, res) => {
                 },
                 { runValidators: false }
             );
-            await sendPromotionSms(student, cleanSession, 'Transferred').catch(() => {});
+            sendPromotionSms(student, cleanSession, 'Transferred').catch((error) => {
+    console.error('STUDENT_TRANSFER_SMS_FAILED:', error.message);
+});
             transferredCount++;
             continue;
         }
@@ -772,13 +778,14 @@ const promoteStudentsBulk = asyncHandler(async (req, res) => {
             },
             { runValidators: false }
         );
-        await sendPromotionSms({
-            ...student,
-            classBn: nextMeta.classBn,
-            classEn: nextMeta.classEn,
-            roll: Number(item.nextRoll)
-        }, cleanSession, nextStatus).catch(() => {});
-
+        sendPromotionSms({
+    ...student,
+    classBn: nextMeta.classBn,
+    classEn: nextMeta.classEn,
+    roll: Number(item.nextRoll)
+}, cleanSession, nextStatus).catch((error) => {
+    console.error('STUDENT_PROMOTION_SMS_FAILED:', error.message);
+});
         if (nextStatus === 'Failed') failedCount++;
         else promotedCount++;
     }
