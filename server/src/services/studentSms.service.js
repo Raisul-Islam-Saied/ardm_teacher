@@ -46,7 +46,14 @@ const sendAdmissionSms = async (student) => {
     if (!masterEnabled || !policy.onRegisterSms) return false;
     return sendStudentSms({
         phone: student.phone,
-        message: `Welcome! ${toSmsStudentName(student)} is admitted. ID:${student.studentCode}, Class:${student.classEn || student.classBn}, Roll:${student.roll}, Session:${student.session}, Bio ID:#${student.biometricDeviceId}. Fee:Tk${student.feeDetails?.monthlyFee ?? 0}. -${INSTITUTION_NAME}`
+        message: `Welcome! ${toSmsStudentName(student)} is admitted. 
+        ID: ${student.studentCode}
+        Class: ${student.classEn || student.classBn}
+        Roll: ${student.roll}
+        Session: ${student.session}
+        Bio ID: #${student.biometricDeviceId}
+    	Verify: ardm.netlify.app/${student.studentCode}
+        -${INSTITUTION_NAME}`
     });
 };
 
@@ -57,7 +64,12 @@ const sendStudentEditSms = async (student) => {
 
     return sendStudentSms({
         phone: student.phone,
-        message: `Profile Updated: ${toSmsStudentName(student)}, ID:${student.studentCode}, Class:${student.classEn || student.classBn}, Roll:${student.roll}. Verify: ardm.netlify.app/${student.studentCode} -${INSTITUTION_NAME}`
+        message: `Profile Updated: ${toSmsStudentName(student)}, 
+        ID: ${student.studentCode}
+        Class: ${student.classEn || student.classBn}
+        Roll: ${student.roll}
+        Verify: https://ardm.netlify.app/${student.studentCode} 
+        -${INSTITUTION_NAME}`
     });
 };
 const sendPromotionSms = async (student, targetSession, resultStatus = 'Promoted') => {
