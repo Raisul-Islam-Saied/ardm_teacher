@@ -415,22 +415,6 @@ const runDailyEndOfDayAudit = async (targetDateStr = null) => {
         };
     }
 
-    await AttendanceDay.findOneAndUpdate(
-        { date: dateStr },
-        {
-            $set: {
-                date: dateStr,
-                dayType: 'WORKDAY',
-                reason: 'স্বাভাবিক কর্মদিবস',
-                isAutoResolved: true,
-                attendancePercentage: Number(attendancePercentage.toFixed(2)),
-                activeTeacherCount: totalActiveCount,
-                punchedTeacherCount: punchedCount
-            }
-        },
-        { upsert: true, new: true }
-    );
-
     const recordedTeacherIds = new Set(todayRecords.map((r) => r.teacherId.toString()));
     const unrecordedTeachers = activeTeachers.filter((t) => !recordedTeacherIds.has(t._id.toString()));
     const appliedInTime = specialConfig ? specialConfig.customInTime : policy.defaultInTime;
@@ -464,6 +448,22 @@ const runDailyEndOfDayAudit = async (targetDateStr = null) => {
         await Attendance.bulkWrite(bulkLeaveOps);
     }
 
+    await AttendanceDay.findOneAndUpdate(
+        { date: dateStr },
+        {
+            $set: {
+                date: dateStr,
+                dayType: 'WORKDAY',
+                reason: 'স্বাভাবিক কর্মদিবস',
+                isAutoResolved: true,
+                attendancePercentage: Number(attendancePercentage.toFixed(2)),
+                activeTeacherCount: totalActiveCount,
+                punchedTeacherCount: punchedCount
+            }
+        },
+        { upsert: true, new: true }
+    );
+
     return {
         date: dateStr,
         action: 'AUDIT_COMPLETED_NORMALLY',
@@ -483,8 +483,14 @@ const recoverMissedDailyAuditsOnBoot = async () => {
         // বিগত ৭ দিনের মধ্যে কোনো কার্যদিবসে অডিট মিস হয়ে থাকলে তা রিকভার করবে
         for (let i = 1; i <= 7; i++) {
             const pastDateStr = today.clone().subtract(i, 'days').format('YYYY-MM-DD');
-            const existingCount = await Attendance.countDocuments({ date: pastDateStr });
-            if (existingCount === 0) {
+            const existingDay = await AttendanceDay.findOne({ date: pastDateStr })
+                .select('dayType activeTeacherCount isAutoResolved')
+                .lean();
+            const hasIncompleteWorkday = existingDay?.dayType === 'WORKDAY'
+                && existingDay.isAutoResolved !== false
+                && await Attendance.countDocuments({ date: pastDateStr }) < existingDay.activeTeacherCount;
+
+            if (!existingDay || hasIncompleteWorkday) {
                 const res = await runDailyEndOfDayAudit(pastDateStr);
                 if (res.action === 'AUDIT_COMPLETED_NORMALLY') {
                     console.log(`🔄 [BOOT AUTO-RECOVERY]: Completed missed attendance audit for ${pastDateStr}`);
