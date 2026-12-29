@@ -591,7 +591,7 @@ const Index = () => {
 
                   {(() => {
                     const exportButtons = [
-                      { icon: FileText, label: 'Excel', gradient: 'linear-gradient(135deg,#047857,#10B981)', glow: '#10B981', onClick: handleExportExcel },
+                      { icon: FileText, label: 'Excel', gradient: 'linear-gradient(135deg,#047857,#10B981)', glow: '#10B981', onClick: handleExportExcelBijoy },
                       { icon: Printer, label: 'PDF Info', gradient: 'linear-gradient(135deg,#C2410C,#F97316)', glow: '#F97316', onClick: handleExportPDF },
                       { icon: Layers, label: 'Table', gradient: 'linear-gradient(135deg,#1E3A8A,#3B82F6)', glow: '#3B82F6', onClick: handleExportTablePDF },
                       { icon: IdCard, label: 'ID Card', gradient: 'linear-gradient(135deg,#5B21B6,#8B5CF6)', glow: '#8B5CF6', onClick: () => setIsIdCardModalOpen(true) },
