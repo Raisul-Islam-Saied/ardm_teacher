@@ -85,7 +85,7 @@ const Index = () => {
     filteredList, siblingsOfDetail,
     students,
     handleSave, handleDelete,
-    handleExportTablePDF, handleExportExcel, handleExportBiometricCSV, handleCopyAllIds,
+    handleExportTablePDF, handleExportExcelBijoy, handleExportBiometricCSV, handleCopyAllIds,
     handleExportContacts, handleExportPDF, handleExportAllIDCards, handleExportAllAdmissionSlips,
     checkExportPermission
   } = useStudentController();
