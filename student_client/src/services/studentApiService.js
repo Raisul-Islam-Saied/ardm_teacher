@@ -327,6 +327,35 @@ export const studentApi = {
     }
 };
 
+export const protoyonCertificateApi = {
+    async list(page = 1) {
+        const res = await axiosClient.get('/certificates', { params: { page } });
+        return res.data?.data || { certificates: [], pagination: {} };
+    },
+
+    async create(studentCodes, expiresAt) {
+        const res = await axiosClient.post('/certificates', { studentCodes, expiresAt });
+        return res.data?.data || {};
+    },
+
+    async publicVerify(publicId) {
+        const res = await axiosClient.get(
+            `/certificates/public/verify/${encodeURIComponent(publicId)}`
+        );
+        return res.data?.data || null;
+    },
+
+    async remove(id) {
+        const res = await axiosClient.delete(`/certificates/${encodeURIComponent(id)}`);
+        return res.data?.data || {};
+    },
+
+    async removeBulk(ids) {
+        const res = await axiosClient.delete('/certificates/bulk', { data: { ids } });
+        return res.data?.data || {};
+    }
+};
+
 export const studentAttendanceApi = {
     async getDaily(params = {}) {
         const res = await axiosClient.get('/attendance/students/daily', { params });

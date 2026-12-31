@@ -17,6 +17,8 @@ const TeacherDirectoryView = lazy(() => import("./views/TeacherDirectoryView"));
 const TeacherProfileDetailView = lazy(() => import("./views/TeacherProfileDetailView"));
 const StudentAttendanceDetailView = lazy(() => import("./views/StudentAttendanceDetailView"));
 const TeacherAttendanceDetailView = lazy(() => import("./views/TeacherAttendanceDetailView"));
+const ProtoyonCertificateVerificationPage = lazy(() => import("./views/ProtoyonCertificateVerificationPage"));
+const ProtoyonCertificateIssuePage = lazy(() => import("./views/ProtoyonCertificateIssuePage"));
 const PayrollManagement = lazy(() => import("./pages/admin/PayrollManagement"));
 const PageLoading = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-live="polite">
@@ -58,8 +60,10 @@ function App() {
   const storedUser = getStoredAuthUser();
   const isAdminBypass = ["Admin", "SuperAdmin"].includes(storedUser?.role);
   const isSettingsPath = window.location.pathname === "/settings";
+  const isPublicCertificateVerification =
+    /^\/(?:certificate\/verify(?:\/[^/]+)?|protoyon\/[^/]+)$/.test(window.location.pathname);
 
-  if (maintenanceMode && !isAdminBypass && !isSettingsPath) {
+  if (maintenanceMode && !isAdminBypass && !isSettingsPath && !isPublicCertificateVerification) {
     return withSuspense(Mantainance);
   }
 
@@ -77,6 +81,18 @@ function App() {
         <Route path="/promote" element={withSuspense(Index)} />
         <Route path="/settings" element={withSuspense(Index)} />
         <Route path="/analytics" element={withSuspense(Index)} />
+        <Route path="/certificates" element={withSuspense(Index)} />
+        <Route
+          path="/certificates/issue"
+          element={
+            storedUser
+              ? withSuspense(ProtoyonCertificateIssuePage)
+              : <Navigate to="/" replace />
+          }
+        />
+        <Route path="/certificate/verify" element={withSuspense(ProtoyonCertificateVerificationPage)} />
+        <Route path="/certificate/verify/:publicId" element={withSuspense(ProtoyonCertificateVerificationPage)} />
+        <Route path="/protoyon/:publicId" element={<Navigate to={(window.location.pathname.replace('/protoyon/', '/certificate/verify/')) + window.location.search} replace />} />
         <Route path="/attendance" element={withSuspense(Index)} />
         <Route path="/teacher/attendance" element={withSuspense(Index)} />
         <Route path="/search" element={withSuspense(Index)} />

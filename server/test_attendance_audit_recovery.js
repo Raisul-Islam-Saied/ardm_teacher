@@ -30,9 +30,9 @@ const makeQuery = (read) => ({
 const run = async () => {
     moment.now = () => new Date('2026-12-28T05:00:00.000Z').valueOf();
 
-    const dates = Array.from({ length: 7 }, (_, index) =>
-        moment.tz('2026-12-28', 'YYYY-MM-DD', 'Asia/Dhaka')
-            .subtract(index + 1, 'days')
+    const dates = Array.from({ length: 10 }, (_, index) =>
+        moment.tz('2026-12-18', 'YYYY-MM-DD', 'Asia/Dhaka')
+            .add(index, 'days')
             .format('YYYY-MM-DD')
     );
     const dayFlags = new Map();
@@ -89,6 +89,7 @@ const run = async () => {
     };
     SpecialDate.findOne = () => makeQuery(async () => null);
     SystemSettings.getSettings = async () => ({
+        lastCronAuditDate: '2026-12-18',
         attendancePolicy: {
             defaultInTime: '09:00',
             defaultLateLimit: '10:00',
@@ -98,7 +99,10 @@ const run = async () => {
             weekendDays: [5]
         }
     });
-    SystemSettings.updateOne = async () => {};
+    const checkpointDates = [];
+    SystemSettings.updateOne = async (_filter, update) => {
+        if (update.$max?.lastCronAuditDate) checkpointDates.push(update.$max.lastCronAuditDate);
+    };
     Teacher.find = () => ({
         select() {
             return this;
@@ -109,10 +113,11 @@ const run = async () => {
     try {
         await recoverMissedDailyAuditsOnBoot();
 
-        assert.deepStrictEqual(recoveredDates.sort(), ['2026-12-23', '2026-12-24']);
+        assert.deepStrictEqual(recoveredDates, ['2026-12-23', '2026-12-24']);
         assert.strictEqual(attendanceCounts.get('2026-12-23'), 17);
         assert.strictEqual(attendanceCounts.get('2026-12-24'), 17);
         assert.strictEqual(dayFlags.get('2026-12-24').dayType, 'WORKDAY');
+        assert.strictEqual(checkpointDates[checkpointDates.length - 1], '2026-12-27');
         console.log('Attendance audit recovery tests passed.');
     } finally {
         moment.now = originalNow;

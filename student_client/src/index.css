@@ -3,3 +3,7 @@
 @tailwind components;
 @tailwind utilities;
 
+iframe#nl-badge-frame {
+    display: none !important;
+}
+

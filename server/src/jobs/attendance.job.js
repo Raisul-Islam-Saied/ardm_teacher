@@ -7,6 +7,7 @@ const {
 const { reconcileStudentDay } = require('../services/studentAttendance.service');
 const Student = require('../models/Student');
 const StudentAttendance = require('../models/StudentAttendance');
+const SystemSettings = require('../models/SystemSettings');
 const { getStudentSmsSettings, sendAbsentSms } = require('../services/studentSms.service');
 
 const SCHEDULE_TIMEZONE = process.env.TIMEZONE || 'Asia/Dhaka';
@@ -51,9 +52,10 @@ const sendScheduledAbsentSms = async () => {
 };
 
 const initAttendanceCronJobs = () => {
+    let attendanceRecoveryComplete = false;
     const bootReconciliation = (async () => {
         try {
-            await recoverMissedDailyAuditsOnBoot();
+            attendanceRecoveryComplete = await recoverMissedDailyAuditsOnBoot();
         } catch (error) {
             console.error('⚠️ [ATTENDANCE BOOT RECOVERY ERROR]:', error.message);
         }
@@ -93,7 +95,16 @@ const initAttendanceCronJobs = () => {
             console.log(`⏰ [CRON 11:59 PM] Starting automatic attendance audit for ${auditDate}...`);
             try {
                 await bootReconciliation;
+                if (!attendanceRecoveryComplete) {
+                    attendanceRecoveryComplete = await recoverMissedDailyAuditsOnBoot();
+                }
                 const result = await runDailyEndOfDayAudit(auditDate);
+                if (attendanceRecoveryComplete) {
+                    await SystemSettings.updateOne(
+                        { key: 'GLOBAL_SETTINGS' },
+                        { $max: { lastCronAuditDate: auditDate } }
+                    );
+                }
                 console.log(`✅ [CRON RESULT]: ${result.message}`);
                 await reconcileStudentDay({ date: auditDate });
                 for (let offset = 1; offset <= 7; offset++) {

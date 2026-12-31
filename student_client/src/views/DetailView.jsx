@@ -17,7 +17,7 @@ import { printAdmissionSlip } from '../utils/admissionSlipPrint';
 // PREMIUM DETAIL VIEW — Desktop (2-Col Sticky Dashboard) + Mobile
 // All Student Schema Fields · Untouched Exports · Untouched Siblings
 // ================================================================
-const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelete, onImageClick, siblings = [], onSelectSibling }) => {
+const DetailView = ({ data, currentUser, portalSettings, onBack, onEdit, onDelete, onImageClick, onIssueCertificate, siblings = [], onSelectSibling }) => {
   const navigate = useNavigate();
   const canEdit = canEditStudent(currentUser, data, portalSettings);
   const canDelete = canDeleteStudent(currentUser, data, portalSettings);
@@ -1461,6 +1461,16 @@ if (currentUser?.role === "Admin") {
                             className="mt-1 w-full rounded-xl px-3 py-2.5 text-left text-[11px] font-black text-sky-700 hover:bg-sky-50"
                           >
                             Admission Slip
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPrintMenuOpen(false);
+                              onIssueCertificate(data);
+                            }}
+                            className="mt-1 w-full rounded-xl px-3 py-2.5 text-left text-[11px] font-black text-amber-700 hover:bg-amber-50"
+                          >
+                            প্রত্যয়ন পত্র
                           </button>
                         </div>
                       )}

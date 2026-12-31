@@ -10,6 +10,7 @@ import signImg from '../assets/principal-sign.png';
 import { CONFIG, DEFAULT_IMAGE, getPortalSettings } from '../config/systemConfig';
 import { canExportStudents, formatBloodGroup, formatDate, toISODate } from '../models/studentModel';
 import { printAllAdmissionSlips } from '../utils/admissionSlipPrint';
+import { printProtoyonCertificates } from '../utils/protoyonCertificatePrint';
 
 // ── vCard EXPORT HELPERS (ported from register→contact tool) ──
 const vcardEscape = (str) => {
@@ -1186,6 +1187,19 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
     if (!checkExportPermission()) return;
     printAllAdmissionSlips(filteredList);
   };
+  const handleExportProtoyonCertificates = () => {
+    if (!checkExportPermission()) return;
+    const data = getFilteredData();
+    if (!data || data.length === 0) {
+      showToast('প্রত্যয়ন পত্র তৈরির জন্য কোনো শিক্ষার্থী নেই!', 'error');
+      return;
+    }
+    try {
+      printProtoyonCertificates(data);
+    } catch (error) {
+      showToast(error?.message || 'প্রত্যয়ন পত্র তৈরি করা যায়নি।', 'error');
+    }
+  };
 const handleExportExcelBijoy = () => {
     if (!checkExportPermission()) return;
 
@@ -1344,6 +1358,7 @@ const handleExportExcelBijoy = () => {
     handleExportPDF,
     handleExportAllIDCards,
     handleExportAllAdmissionSlips,
+    handleExportProtoyonCertificates,
     checkExportPermission,
     handleExportExcelBijoy
   };

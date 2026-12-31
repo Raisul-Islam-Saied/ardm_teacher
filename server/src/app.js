@@ -19,6 +19,7 @@ const systemRoutes = require('./routes/system.routes');
 const resultsRoutes = require('./routes/results.routes');
 const integrationRoutes = require('./routes/integration.routes');
 const analyticsRoutes = require('./routes/analytics.routes');
+const protoyonCertificateRoutes = require('./routes/protoyonCertificate.routes');
 const { zkTecoHandshake, zkTecoReceiveLogs } = require('./controllers/attendance.controller');
 const crypto = require('crypto');
 
@@ -139,6 +140,7 @@ app.get('/health', (req, res) => {
             '/api/v1/integrations',
             '/api/v1/results',
             '/api/v1/analytics',
+            '/api/v1/certificates',
             '/iclock/cdata'
         ],
         timezone: process.env.TIMEZONE,
@@ -163,6 +165,7 @@ app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/system', systemRoutes);
 app.use('/api/v1/integrations', integrationRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1/certificates', protoyonCertificateRoutes);
 
 app.all('*', (req, res, next) => {
     next(new ApiError(404, 'অনুরোধ করা সেবাটি পাওয়া যায়নি। ঠিকানা যাচাই করে আবার চেষ্টা করুন।'));

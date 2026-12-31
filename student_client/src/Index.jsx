@@ -32,11 +32,11 @@ import {
   Wallet,
   X
 } from 'lucide-react';
-import { lazy, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from "react-router-dom";
 import { CLASS_ORDER, CONFIG } from "./config/systemConfig";
 import useStudentController from "./controllers/useStudentController";
-import { canCreateStudent, canEditStudent } from './models/studentModel';
+import { canCreateStudent, canEditStudent, canExportStudents } from './models/studentModel';
 import { systemSettingsApi } from './services/studentApiService';
 import IdCardDesignModal from './views/IdCardDesignModal';
 import {
@@ -61,6 +61,7 @@ const StudentAttendanceView = lazy(() => import('./views/StudentAttendanceView')
 const TeacherAttendanceView = lazy(() => import('./views/TeacherAttendanceView'));
 const TeacherProfileView = lazy(() => import('./views/TeacherProfileView'));
 const VisitorAnalyticsView = lazy(() => import('./views/VisitorAnalyticsView'));
+const ProtoyonCertificatesPage = lazy(() => import('./views/ProtoyonCertificatesPage'));
 
 const Index = () => {
   const navigate = useNavigate();
@@ -69,9 +70,46 @@ const Index = () => {
   const isAnalyticsRoute = location.pathname === '/analytics';
   const isAttendanceRoute = location.pathname === '/attendance';
   const isTeacherAttendanceRoute = location.pathname === '/teacher/attendance';
+  const isCertificatesRoute = location.pathname === '/certificates';
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [openDesktopMenu, setOpenDesktopMenu] = useState(null);
   const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
+  const [isExcelMenuOpen, setIsExcelMenuOpen] = useState(false);
+  const excelMenuRef = useRef(null);
+  const excelTriggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!isQuickMenuOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isQuickMenuOpen]);
+
+  useEffect(() => {
+    if (!isExcelMenuOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (!(event.target instanceof Node)) return;
+      if (
+        !excelMenuRef.current?.contains(event.target)
+        && !excelTriggerRef.current?.contains(event.target)
+      ) {
+        setIsExcelMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setIsExcelMenuOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isExcelMenuOpen]);
 
   const {
     currentUser, authLoading, portalSettings, login, handleLogout,
@@ -85,12 +123,14 @@ const Index = () => {
     filteredList, siblingsOfDetail,
     students,
     handleSave, handleDelete,
-    handleExportTablePDF, handleExportExcelBijoy, handleExportBiometricCSV, handleCopyAllIds,
+    handleExportTablePDF, handleExportExcel, handleExportExcelBijoy, handleExportBiometricCSV, handleCopyAllIds,
     handleExportContacts, handleExportPDF, handleExportAllIDCards, handleExportAllAdmissionSlips,
     checkExportPermission
   } = useStudentController();
 
   const canAddStudent = canCreateStudent(currentUser, null, portalSettings);
+  const canAccessCertificates = canExportStudents(currentUser, null, portalSettings)
+    || Object.keys(CLASS_ORDER).some((classBn) => canExportStudents(currentUser, classBn, portalSettings));
   const canAccessAttendance = ['Admin', 'SuperAdmin'].includes(currentUser?.role)
     || currentUser?.erpRole === 'Teacher'
     || currentUser?.role === 'Teacher'
@@ -99,6 +139,40 @@ const Index = () => {
     ? (!detailData || canEditStudent(currentUser, detailData, portalSettings))
     : canAddStudent;
   const roleFilteredStudents = students;
+
+  const openCertificateIssue = (records) => {
+    const studentRecords = Array.isArray(records) ? records : records ? [records] : [];
+    if (studentRecords.length === 0) {
+      showToast('প্রত্যয়ন পত্র সংরক্ষণের জন্য কোনো শিক্ষার্থী নেই।', 'error');
+      return;
+    }
+    if (studentRecords.length > 500) {
+      showToast('একবারে সর্বোচ্চ ৫০০ জনের পত্র সংরক্ষণ করা যাবে। শ্রেণি বা ফিল্টার দিয়ে তালিকা ছোট করে আবার চেষ্টা করুন।', 'error');
+      return;
+    }
+    const unauthorized = studentRecords.some((student) => !canExportStudents(
+      currentUser,
+      student.ClassBn || student.classBn,
+      portalSettings
+    ));
+    if (unauthorized) {
+      showToast('নির্বাচিত শিক্ষার্থীদের প্রত্যয়ন পত্র সংরক্ষণের অনুমতি নেই।', 'error');
+      return;
+    }
+    sessionStorage.setItem('ardm_certificate_issue_students', JSON.stringify(
+      studentRecords.map((student) => ({
+        ID: student.ID || student.studentCode || '',
+        studentCode: student.studentCode || student.ID || '',
+        StudentNameBn: student.fullNameBng || student.StudentNameBn || '',
+        StudentNameEn: student.fullNameEng || student.StudentNameEn || '',
+        ClassBn: student.classBn || student.ClassBn || '',
+        Roll: student.roll ?? student.Roll ?? '',
+        Session: student.session || student.Session || '',
+        ImageURL: student.profilePicture?.url || student.ImageURL || ''
+      }))
+    ));
+    navigate('/certificates/issue');
+  };
 
   // সিঙ্ক বাটন হ্যান্ডলার (ডাটা + সিস্টেম সেটিংস রিফ্রেশ)
   const handleManualSync = async () => {
@@ -127,6 +201,16 @@ const Index = () => {
             path: '/attendance'
           }
         ]
+      : []),
+    ...(canAccessCertificates
+      ? [{
+          id: 'certificates',
+          label: 'প্রত্যয়ন পত্র',
+          subLabel: 'সংরক্ষিত পত্র, মেয়াদ ও প্রিন্ট',
+          icon: FileText,
+          iconBg: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+          path: '/certificates'
+        }]
       : []),
     {
       id: 'result',
@@ -271,7 +355,7 @@ const Index = () => {
       )}
 
       {/* ==================== ROUTE: / (HOME DASHBOARD) ==================== */}
-      {tab === 'home' && !studentId && !isSettingsRoute && !isAnalyticsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
+      {tab === 'home' && !studentId && !isSettingsRoute && !isAnalyticsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && !isCertificatesRoute && (
         <>
           <PremiumStyles />
 
@@ -428,6 +512,16 @@ const Index = () => {
                   <Award size={14} /> ফলাফল
                 </button>
 
+                {canAccessCertificates && (
+                  <button
+                    type="button"
+                    onClick={() => { setOpenDesktopMenu(null); navigate('/certificates'); }}
+                    className="px-3.5 py-2 rounded-xl text-orange-700 hover:bg-white text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <FileText size={14} /> প্রত্যয়ন
+                  </button>
+                )}
+
                 {['Admin', 'SuperAdmin'].includes(currentUser?.role) && (
                   <div className="relative">
                     <button
@@ -583,15 +677,44 @@ const Index = () => {
                 </div>
 
                 {/* EXPORT & PRINT CARD */}
-                <div className="bg-white rounded-[24px] p-5" style={{ boxShadow: '0 4px 20px rgba(6,13,31,0.055)', border: '1px solid rgba(6,13,31,0.06)' }}>
+                <div className="relative bg-white rounded-[24px] p-5" style={{ boxShadow: '0 4px 20px rgba(6,13,31,0.055)', border: '1px solid rgba(6,13,31,0.06)' }}>
                   <div className="flex items-center gap-3 mb-4">
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.18em]">Export & Print</span>
                     <div className="h-px flex-1 bg-slate-100" />
                   </div>
+                  {isExcelMenuOpen && (
+                    <div
+                      ref={excelMenuRef}
+                      className="absolute left-4 top-[48px] z-50 w-[190px] rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExcelMenuOpen(false);
+                          handleExportExcel();
+                        }}
+                        className="w-full rounded-xl px-3 py-3 text-left transition hover:bg-emerald-50"
+                      >
+                        <p className="text-xs font-black text-slate-800">Unicode Excel</p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-slate-500">বাংলা ও ইংরেজি Unicode</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExcelMenuOpen(false);
+                          handleExportExcelBijoy();
+                        }}
+                        className="mt-1 w-full rounded-xl px-3 py-3 text-left transition hover:bg-emerald-50"
+                      >
+                        <p className="text-xs font-black text-slate-800">Bijoy Excel</p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-slate-500">Bijoy encoding format</p>
+                      </button>
+                    </div>
+                  )}
 
                   {(() => {
                     const exportButtons = [
-                      { icon: FileText, label: 'Excel', gradient: 'linear-gradient(135deg,#047857,#10B981)', glow: '#10B981', onClick: handleExportExcelBijoy },
+                      { icon: FileText, label: 'Excel', gradient: 'linear-gradient(135deg,#047857,#10B981)', glow: '#10B981', onClick: () => setIsExcelMenuOpen((open) => !open) },
                       { icon: Printer, label: 'PDF Info', gradient: 'linear-gradient(135deg,#C2410C,#F97316)', glow: '#F97316', onClick: handleExportPDF },
                       { icon: Layers, label: 'Table', gradient: 'linear-gradient(135deg,#1E3A8A,#3B82F6)', glow: '#3B82F6', onClick: handleExportTablePDF },
                       { icon: IdCard, label: 'ID Card', gradient: 'linear-gradient(135deg,#5B21B6,#8B5CF6)', glow: '#8B5CF6', onClick: () => setIsIdCardModalOpen(true) },
@@ -599,6 +722,7 @@ const Index = () => {
                       { icon: Printer, label: 'Smart PDF', gradient: 'linear-gradient(135deg,#4F46E5,#818CF8)', glow: '#818CF8', onClick: () => { if (checkExportPermission()) setIsPdfModalOpen(true); } },
                       { icon: Contact, label: 'Contact', gradient: 'linear-gradient(135deg,#0E7490,#22D3EE)', glow: '#22D3EE', onClick: handleExportContacts },
                       { icon: FileText, label: 'স্লিপ', gradient: 'linear-gradient(135deg,#0369A1,#38BDF8)', glow: '#38BDF8', onClick: handleExportAllAdmissionSlips },
+                      { icon: FileText, label: 'প্রত্যয়ন', gradient: 'linear-gradient(135deg,#7C2D12,#EA580C)', glow: '#EA580C', onClick: () => openCertificateIssue(filteredList) },
                     ];
                     const mainButtons = exportButtons.slice(0, 4);
                     const extraButtons = exportButtons.slice(4);
@@ -607,6 +731,9 @@ const Index = () => {
                       <button
                         key={label}
                         onClick={onClick}
+                        ref={label === 'Excel' ? excelTriggerRef : undefined}
+                        aria-haspopup={label === 'Excel' ? 'menu' : undefined}
+                        aria-expanded={label === 'Excel' ? isExcelMenuOpen : undefined}
                         className="ardm-export-btn ardm-export-pop flex flex-col items-center gap-2 group"
                         style={{ transition: 'transform 0.15s ease', animationDelay: `${i * 0.05}s` }}
                       >
@@ -848,6 +975,14 @@ const Index = () => {
         />
       )}
 
+      {isCertificatesRoute && (
+        <ProtoyonCertificatesPage
+          showToast={showToast}
+          onBack={() => navigate('/')}
+          onCreate={() => navigate('/certificates/issue')}
+        />
+      )}
+
       {/* ==================== ROUTE: /promote ==================== */}
       {tab === 'promote' && !isSettingsRoute && !isAnalyticsRoute && (
         <BulkPromotionView
@@ -959,6 +1094,7 @@ const Index = () => {
               onImageClick={(img) => setViewerImg(img)}
               currentUser={currentUser}
               portalSettings={portalSettings}
+              onIssueCertificate={openCertificateIssue}
               siblings={siblingsOfDetail}
               onSelectSibling={(sib) => {
                 navigate(`/students/${sib.ID}`);
@@ -997,8 +1133,11 @@ const Index = () => {
             onClick={() => setIsQuickMenuOpen(false)}
             className="lg:hidden fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-40 transition-opacity"
           />
-          <div className="lg:hidden fixed bottom-24 right-4 z-50 w-64 rounded-3xl bg-[#060D1F]/95 backdrop-blur-xl border border-[#D4A843]/35 p-3 shadow-[0_20px_50px_rgba(6,13,31,0.55)] text-white">
-            <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b border-white/10">
+          <div
+            className="lg:hidden fixed bottom-24 right-4 z-50 w-[min(16rem,calc(100vw-2rem))] max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain ardm-no-scrollbar touch-pan-y rounded-3xl bg-[#060D1F]/95 backdrop-blur-xl border border-[#D4A843]/35 p-3 shadow-[0_20px_50px_rgba(6,13,31,0.55)] text-white"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            <div className="sticky top-[-12px] z-10 flex items-center justify-between -mx-1 px-3 py-2 mb-2 border-b border-white/10 bg-[#060D1F]/95 backdrop-blur-md">
               <span className="text-[10px] font-black uppercase tracking-widest text-[#D4A843]">
                 Quick Menu
               </span>
@@ -1040,7 +1179,7 @@ const Index = () => {
       )}
 
       {/* ==================== MOBILE BOTTOM NAV (Hidden on Desktop) ==================== */}
-      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAnalyticsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && (
+      {!studentId && tab !== 'add' && tab !== 'profile' && tab !== 'promote' && !isSettingsRoute && !isAnalyticsRoute && !isAttendanceRoute && !isTeacherAttendanceRoute && !isCertificatesRoute && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 h-20 px-6 flex justify-between items-end pb-3 z-40 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
           <NavTab
             icon={Home}

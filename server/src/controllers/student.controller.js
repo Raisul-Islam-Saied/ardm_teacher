@@ -918,6 +918,7 @@ const permanentlyDeleteStudent = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+    assertStudentActionPermission,
     getStudentMetadata,
     lookupLegacyStudentById,
     registerStudent,

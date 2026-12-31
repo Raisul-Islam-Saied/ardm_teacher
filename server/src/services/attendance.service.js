@@ -335,11 +335,6 @@ const runDailyEndOfDayAudit = async (targetDateStr = null) => {
 
     const policy = settings.attendancePolicy;
 
-    await SystemSettings.updateOne(
-        { key: 'GLOBAL_SETTINGS' },
-        { $set: { lastCronAuditDate: dateStr } }
-    );
-
     if (specialConfig && specialConfig.isHoliday) {
         await AttendanceDay.findOneAndUpdate(
             { date: dateStr },
@@ -480,25 +475,46 @@ const runDailyEndOfDayAudit = async (targetDateStr = null) => {
 const recoverMissedDailyAuditsOnBoot = async () => {
     try {
         const today = moment.tz('Asia/Dhaka').startOf('day');
-        // বিগত ৭ দিনের মধ্যে কোনো কার্যদিবসে অডিট মিস হয়ে থাকলে তা রিকভার করবে
-        for (let i = 1; i <= 7; i++) {
-            const pastDateStr = today.clone().subtract(i, 'days').format('YYYY-MM-DD');
+        const settings = await SystemSettings.getSettings();
+        const lastAuditDate = moment.tz(
+            settings.lastCronAuditDate,
+            'YYYY-MM-DD',
+            true,
+            'Asia/Dhaka'
+        );
+        const nextDate = lastAuditDate.isValid()
+            ? lastAuditDate.clone()
+            : today.clone().subtract(7, 'days');
+
+        while (nextDate.isBefore(today, 'day')) {
+            const pastDateStr = nextDate.format('YYYY-MM-DD');
             const existingDay = await AttendanceDay.findOne({ date: pastDateStr })
                 .select('dayType activeTeacherCount isAutoResolved')
                 .lean();
-            const hasIncompleteWorkday = existingDay?.dayType === 'WORKDAY'
-                && existingDay.isAutoResolved !== false
-                && await Attendance.countDocuments({ date: pastDateStr }) < existingDay.activeTeacherCount;
+            let shouldAudit = !existingDay;
+            if (existingDay?.dayType === 'WORKDAY') {
+                const attendanceCount = await Attendance.countDocuments({ date: pastDateStr });
+                shouldAudit = existingDay.isAutoResolved !== true
+                    || attendanceCount < existingDay.activeTeacherCount;
+            }
 
-            if (!existingDay || hasIncompleteWorkday) {
+            if (shouldAudit) {
                 const res = await runDailyEndOfDayAudit(pastDateStr);
                 if (res.action === 'AUDIT_COMPLETED_NORMALLY') {
                     console.log(`🔄 [BOOT AUTO-RECOVERY]: Completed missed attendance audit for ${pastDateStr}`);
                 }
             }
+
+            await SystemSettings.updateOne(
+                { key: 'GLOBAL_SETTINGS' },
+                { $max: { lastCronAuditDate: pastDateStr } }
+            );
+            nextDate.add(1, 'day');
         }
+        return true;
     } catch (err) {
         console.error('⚠️ Boot Audit Recovery Warning:', err.message);
+        return false;
     }
 };
 
