@@ -396,8 +396,7 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
       const city =
         addr.upazilaEn || s.UpazilaEn || addr.districtEn || s.DistrictEn || '';
       const privilegeVal = 'User';
-      const passwordVal = extractStudentMiddleSixDigits(s.studentCode || s.ID);
-
+      const passwordVal = empId;
       return [
         empId,
         firstName,
@@ -758,7 +757,7 @@ export const createExportController = ({ filteredList, currentUser, showToast, s
   }
         .print-container {
           display: flex;
-          gap: 2px;
+          gap: 5px;
           align-items: flex-start;
         }
 
