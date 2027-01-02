@@ -129,6 +129,10 @@ export default function SalaryStatement({
         result.quotaUsed += Number(breakdown.totalQuotaUsed) || 0;
         result.carryForward += Number(breakdown.carryForwardQuota) || 0;
         result.availableQuota += Number(breakdown.allowedPaidQuota) || 0;
+        result.remainingQuota += Number(breakdown.remainingPaidQuota) || Math.max(
+            0,
+            (Number(breakdown.allowedPaidQuota) || 0) - (Number(breakdown.totalQuotaUsed) || 0)
+        );
         result.excess += Number(breakdown.excessQuotaDays) || 0;
         result.absentPenalty += Number(breakdown.directAbsentPenaltyDays) || 0;
         result.deductibleDays += Number(row.deductibleDays) || 0;
@@ -140,6 +144,7 @@ export default function SalaryStatement({
         quotaUsed: 0,
         carryForward: 0,
         availableQuota: 0,
+        remainingQuota: 0,
         excess: 0,
         absentPenalty: 0,
         deductibleDays: 0
@@ -193,20 +198,22 @@ export default function SalaryStatement({
             </div>
 
             {viewMode === 'attendance' ? (
+                <>
                 <table id="main-table" className="attendance-table">
                     <thead>
                         <tr>
                             <th style={{ width: '4%' }}>Sl.</th>
                             <th className="name-col" style={{ width: '21%', textAlign: 'left' }}>Name of Employee</th>
-                            <th style={{ width: '8.333%' }}>Abs</th>
-                            <th style={{ width: '8.333%' }}>Leave</th>
-                            <th style={{ width: '8.333%' }}>Late</th>
-                            <th style={{ width: '8.333%' }}>Quota Used</th>
-                            <th style={{ width: '8.333%' }}>Carry Forward</th>
-                            <th style={{ width: '8.333%' }}>Total Quota</th>
-                            <th style={{ width: '8.333%' }}>Excess</th>
-                            <th style={{ width: '8.333%' }}>Abs Penalty</th>
-                            <th style={{ width: '8.333%' }}>Deduct Days</th>
+                            <th style={{ width: '7.5%' }}>Abs</th>
+                            <th style={{ width: '7.5%' }}>Leave</th>
+                            <th style={{ width: '7.5%' }}>Late</th>
+                            <th style={{ width: '7.5%' }}>Quota Used</th>
+                            <th style={{ width: '7.5%' }}>Carry Forward</th>
+                            <th style={{ width: '7.5%' }}>Total Quota</th>
+                            <th style={{ width: '7.5%' }}>Remaining</th>
+                            <th style={{ width: '7.5%' }}>Excess</th>
+                            <th style={{ width: '7.5%' }}>Abs Penalty</th>
+                            <th style={{ width: '7.5%' }}>Deduct Days</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -227,6 +234,13 @@ export default function SalaryStatement({
                                     <td className="text-center">{formatNumber(breakdown.totalQuotaUsed)}</td>
                                     <td className="text-center">{formatNumber(breakdown.carryForwardQuota)}</td>
                                     <td className="text-center">{formatNumber(breakdown.allowedPaidQuota)}</td>
+                                    <td className="text-center">{formatNumber(
+                                        Number(breakdown.remainingPaidQuota) ||
+                                        Math.max(
+                                            0,
+                                            (Number(breakdown.allowedPaidQuota) || 0) - (Number(breakdown.totalQuotaUsed) || 0)
+                                        )
+                                    )}</td>
                                     <td className="text-center">{formatNumber(breakdown.excessQuotaDays)}</td>
                                     <td className="text-center">{formatNumber(breakdown.directAbsentPenaltyDays)}</td>
                                     <td className="text-center font-semibold">{formatNumber(row.deductibleDays)}</td>
@@ -243,12 +257,27 @@ export default function SalaryStatement({
                             <td className="text-center font-bold">{formatNumber(attendanceTotals.quotaUsed)}</td>
                             <td className="text-center font-bold">{formatNumber(attendanceTotals.carryForward)}</td>
                             <td className="text-center font-bold">{formatNumber(attendanceTotals.availableQuota)}</td>
+                            <td className="text-center font-bold">{formatNumber(attendanceTotals.remainingQuota)}</td>
                             <td className="text-center font-bold">{formatNumber(attendanceTotals.excess)}</td>
                             <td className="text-center font-bold">{formatNumber(attendanceTotals.absentPenalty)}</td>
                             <td className="text-center font-bold">{formatNumber(attendanceTotals.deductibleDays)}</td>
                         </tr>
                     </tfoot>
                 </table>
+                <section className="attendance-column-legend" aria-label="হাজিরা টেবিলের কলাম ব্যাখ্যা">
+                    <p><strong>Abs:</strong> অনুপস্থিত দিন</p>
+                    <p><strong>Leave:</strong> ছুটির দিন</p>
+                    <p><strong>Late:</strong> বিলম্বে উপস্থিতির দিন</p>
+                    <p><strong>Quota Used:</strong> ব্যবহৃত কোটা</p>
+                    <p><strong>Carry Forward:</strong> পূর্বের মাস থেকে আগত অব্যবহৃত কোটা</p>
+                    <p><strong>Total Quota:</strong> এ মাসের মোট প্রাপ্য কোটা</p>
+                    <p><strong>Remaining:</strong> অবশিষ্ট কোটা</p>
+                    <p><strong>Excess:</strong> কোটা ছাড়িয়ে অতিরিক্ত ব্যবহৃত দিন</p>
+                    <p><strong>Abs Penalty:</strong> অনুপস্থিতির কারণে বেতন কর্তনযোগ্য দিন</p>
+                    <p><strong>Deduct Days:</strong> মোট বেতন কর্তনযোগ্য দিন</p>
+                    <p className="attendance-column-rule"><strong>হিসাব:</strong> Late = ০.৫ দিন, Leave = ১ দিন, Quota Used = Late×০.৫ + Leave×১, Remaining = Total Quota − Quota Used</p>
+                </section>
+                </>
             ) : (
             <table
                 id="main-table"

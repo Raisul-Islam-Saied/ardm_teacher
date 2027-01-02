@@ -25,8 +25,6 @@
     display: none !important;
 }
 </style>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1676009005838697"
-     crossorigin="anonymous"></script>
     <script>
 (function () {
   var api = "https://ardm-erp-backend.onrender.com/api/v1/analytics";
@@ -47,16 +45,24 @@
     return api + "/" + endpoint + query;
   };
   var send = function (endpoint) {
-    fetch(getUrl(endpoint), { mode: "no-cors", keepalive: true, cache: "no-store" }).catch(function () {});
+    fetch(getUrl(endpoint), { method: "GET", keepalive: true, cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok && endpoint !== "heartbeat") return;
+      })
+      .catch(function () {});
   };
   send("track");
-  setInterval(function () {
-    send("heartbeat");
-  }, 10000);
+  var heartbeatTimer = setInterval(function () {
+    if (document.visibilityState === "visible") send("heartbeat");
+  }, 30000);
   window.addEventListener("pagehide", function () {
     var leaveUrl = getUrl("leave");
-    if (navigator.sendBeacon) navigator.sendBeacon(leaveUrl);
-    else fetch(leaveUrl, { method: "POST", mode: "no-cors", keepalive: true }).catch(function () {});
+    clearInterval(heartbeatTimer);
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(leaveUrl);
+    } else {
+      fetch(leaveUrl, { method: "GET", keepalive: true, cache: "no-store" }).catch(function () {});
+    }
   });
 })();
 </script>

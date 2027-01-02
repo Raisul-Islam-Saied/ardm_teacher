@@ -21,8 +21,19 @@ const ProtoyonCertificateVerificationPage = lazy(() => import("./views/ProtoyonC
 const ProtoyonCertificateIssuePage = lazy(() => import("./views/ProtoyonCertificateIssuePage"));
 const PayrollManagement = lazy(() => import("./pages/admin/PayrollManagement"));
 const PageLoading = () => (
-  <div className="min-h-screen flex items-center justify-center" role="status" aria-live="polite">
-    লোড হচ্ছে...
+  <div
+    className="min-h-screen flex items-center justify-center bg-[#f8fafc]"
+    role="status"
+    aria-live="polite"
+  >
+    <div className="flex flex-col items-center gap-4">
+      <div className="relative h-14 w-14">
+        <div className="absolute inset-0 rounded-full border-4 border-slate-200" />
+        <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#d4a843] animate-spin" />
+        <div className="absolute inset-[11px] rounded-full bg-[#060d1f]" />
+      </div>
+      <p className="text-sm font-black tracking-wide text-slate-600">পেজ লোড হচ্ছে...</p>
+    </div>
   </div>
 );
 

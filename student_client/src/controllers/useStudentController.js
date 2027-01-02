@@ -35,8 +35,11 @@ export default function useStudentController() {
   const location = useLocation();
   const { studentId } = useParams();
 
-  const [currentUser, setCurrentUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState(() => {
+    const stored = getStoredAuthUser();
+    return stored ? toUiUser(stored) : null;
+  });
+  const [authLoading, setAuthLoading] = useState(false);
   const [portalSettings, setPortalSettings] = useState(() => getPortalSettings());
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);

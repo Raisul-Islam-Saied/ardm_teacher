@@ -120,6 +120,10 @@ const normalizeSalaryRecord = (salary, month, year) => {
             totalQuotaUsed: Number(attendance.totalQuotaUsed) || 0,
             allowedPaidQuota: Number(attendance.allowedPaidQuota) || 0,
             carryForwardQuota: Number(attendance.carryForwardQuota) || 0,
+            remainingPaidQuota: Number(attendance.remainingPaidQuota) || Math.max(
+                0,
+                (Number(attendance.allowedPaidQuota) || 0) - (Number(attendance.totalQuotaUsed) || 0)
+            ),
             excessQuotaDays: Number(attendance.excessQuotaDays) || 0,
             directAbsentPenaltyDays: Number(attendance.directAbsentPenaltyDays) || 0,
             totalDeductibleDays: Number(attendance.totalDeductibleDays) || 0

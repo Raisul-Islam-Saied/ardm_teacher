@@ -731,10 +731,31 @@ const saveBulkAttendanceForDate = asyncHandler(async (req, res) => {
     }
 
     const activeTeacherIds = new Set(activeTeachers.map((teacher) => String(teacher._id)));
-    for (const teacherId of recordByTeacherId.keys()) {
-        if (!activeTeacherIds.has(teacherId)) {
-            throw new ApiError(400, 'বাল্ক হাজিরায় নিষ্ক্রিয় বা তারিখে কর্মরত নন এমন শিক্ষক আছেন।');
-        }
+    const invalidTeacherIds = [...recordByTeacherId.keys()].filter((teacherId) => !activeTeacherIds.has(teacherId));
+    if (invalidTeacherIds.length > 0) {
+        const invalidTeachers = await Teacher.find({
+            _id: { $in: invalidTeacherIds }
+        }).select('_id fullNameBng teacherCode isActive registrationStatus joiningDate resignationDate').lean();
+        const invalidDetails = invalidTeacherIds.map((teacherId) => {
+            const teacher = invalidTeachers.find((item) => String(item._id) === teacherId);
+            if (!teacher) return `অজানা শিক্ষক (${teacherId})`;
+
+            const reasons = [];
+            if (!teacher.isActive) reasons.push('নিষ্ক্রিয়');
+            if (teacher.registrationStatus !== 'Approved') reasons.push(`রেজিস্ট্রেশন ${teacher.registrationStatus || 'অননুমোদিত'}`);
+            if (teacher.joiningDate && moment.tz(teacher.joiningDate, 'Asia/Dhaka').startOf('day').isAfter(targetMoment.clone().endOf('day'))) {
+                reasons.push('তারিখের পর যোগদান');
+            }
+            if (teacher.resignationDate && moment.tz(teacher.resignationDate, 'Asia/Dhaka').endOf('day').isBefore(targetMoment)) {
+                reasons.push('তারিখের আগে পদত্যাগ');
+            }
+
+            return `${teacher.fullNameBng || 'শিক্ষক'} (#${teacher.teacherCode || '-'})${reasons.length ? ` — ${reasons.join(', ')}` : ' — এই তারিখের যোগ্য শিক্ষক তালিকায় নেই'}`;
+        });
+        throw new ApiError(
+            400,
+            `বাল্ক হাজিরায় অযোগ্য শিক্ষকের রেকর্ড আছে: ${invalidDetails.join('; ')}`
+        );
     }
 
     const bulkOps = [];
