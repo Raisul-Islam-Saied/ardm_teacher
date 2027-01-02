@@ -143,9 +143,13 @@ const calculateTeacherMonthlyPayroll = async ({
     preparedOn = '',
     generatedBy = null,
     adjustmentAmountOverride = null,
-    persist = true
+    persist = true,
+    settingsContext = null,
+    attendanceLogsContext = null,
+    previousAttendanceLogsContext = null,
+    loanContext = null
 }) => {
-    const settings = await SystemSettings.getSettings();
+    const settings = settingsContext || await SystemSettings.getSettings();
     const attPolicy = settings.attendancePolicy;
     const payPolicy = settings.payrollPolicy;
 
@@ -156,10 +160,12 @@ const calculateTeacherMonthlyPayroll = async ({
     // ওই মাসে ক্যালেন্ডার অনুযায়ী মোট কত দিন (২৮, ২৯, ৩০ বা ৩১ দিন)
     const daysDivisor = getEffectiveDaysInMonth(month, year, payPolicy);
 
-    const logs = await Attendance.find({
-        teacherId: teacher._id,
-        date: { $gte: startDate, $lte: endDate }
-    }).lean();
+    const logs = attendanceLogsContext
+        ? attendanceLogsContext.filter((log) => String(log.teacherId) === String(teacher._id))
+        : await Attendance.find({
+            teacherId: teacher._id,
+            date: { $gte: startDate, $lte: endDate }
+        }).lean();
 
     let totalPresent = 0;
     let totalExcusedLateOrDuty = 0;
@@ -230,12 +236,14 @@ const calculateTeacherMonthlyPayroll = async ({
         : 0;
     let quotaUsedBeforeMonth = 0;
     if (accruedMonthsBefore > 0) {
-        const previousLogs = await Attendance.find({
-            teacherId: teacher._id,
-            date: { $gte: yearStartDate, $lt: startDate },
-            status: { $in: [ATTENDANCE_STATUS.LATE, ATTENDANCE_STATUS.LEAVE] },
-            isIgnored: { $ne: true }
-        }).select('quotaDeduction deductionWeight').lean();
+        const previousLogs = previousAttendanceLogsContext
+            ? previousAttendanceLogsContext.filter((log) => String(log.teacherId) === String(teacher._id))
+            : await Attendance.find({
+                teacherId: teacher._id,
+                date: { $gte: yearStartDate, $lt: startDate },
+                status: { $in: [ATTENDANCE_STATUS.LATE, ATTENDANCE_STATUS.LEAVE] },
+                isIgnored: { $ne: true }
+            }).select('quotaDeduction deductionWeight').lean();
         quotaUsedBeforeMonth = previousLogs.reduce(
             (total, log) => total + (Number(log.quotaDeduction ?? log.deductionWeight) || 0),
             0
@@ -319,11 +327,13 @@ const calculateTeacherMonthlyPayroll = async ({
 
     let loanDeductionObj = { loanId: null, installmentAmount: 0, remainingAfterThisMonth: 0 };
     if (payPolicy.autoDeductLoanInstallment) {
-        const activeLoan = await LoanAdvance.findOne({
-            teacherId: teacher._id,
-            status: 'Active',
-            remainingBalance: { $gt: 0 }
-        }).sort({ createdAt: 1 }).lean();
+        const activeLoan = loanContext
+            ? loanContext.get(String(teacher._id)) || null
+            : await LoanAdvance.findOne({
+                teacherId: teacher._id,
+                status: 'Active',
+                remainingBalance: { $gt: 0 }
+            }).sort({ createdAt: 1 }).lean();
 
         if (activeLoan) {
             const emiAmount = Math.min(activeLoan.monthlyInstallment, activeLoan.remainingBalance);

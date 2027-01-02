@@ -445,7 +445,7 @@ export default function PayrollManagement() {
                 month: Number(selectedMonth),
                 year: Number(selectedYear),
                 forceGenerateWithPending: false
-            });
+            }, { timeout: 120000 });
             const payrollRecords = response.data?.data?.payrollRecords;
             if (!Array.isArray(payrollRecords) || payrollRecords.length === 0) {
                 throw new Error('বেতন খসড়ার তথ্য পাওয়া যায়নি।');
@@ -496,7 +496,7 @@ export default function PayrollManagement() {
                     bonusAmount: Number(row.bonusAmount) || 0,
                     adjustmentAmount: Number(row.adjustmentAmount) || 0
                 }))
-            });
+            }, { timeout: 120000 });
             toast.success('বেতন শিট নিশ্চিত করে সংরক্ষণ করা হয়েছে। এখন থেকে পরিবর্তন অটো-সেভ হবে।');
             setHasDraftSheet(false);
             await loadPayrollSheet();

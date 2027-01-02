@@ -5,6 +5,7 @@ const Salary = require('../models/Salary');
 const SalaryHistory = require('../models/SalaryHistory');
 const LeaveRequest = require('../models/LeaveRequest');
 const Attendance = require('../models/Attendance');
+const LoanAdvance = require('../models/LoanAdvance');
 const AuditLog = require('../models/AuditLog');
 const SystemSettings = require('../models/SystemSettings');
 const {
@@ -651,6 +652,31 @@ const generateMonthlyPayroll = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'এই মাসে কোনো হাজিরার রেকর্ড নেই; হাজিরা ছাড়া বেতন শিট তৈরি করা যাবে না।');
     }
 
+    const yearStartDate = `${year}-01-01`;
+    const [settings, attendanceLogs, previousAttendanceLogs, activeLoans] = await Promise.all([
+        SystemSettings.getSettings(),
+        Attendance.find({
+            teacherId: { $in: teachers.map((teacher) => teacher._id) },
+            date: { $gte: monthStartDate, $lte: monthEndDate }
+        }).lean(),
+        Attendance.find({
+            teacherId: { $in: teachers.map((teacher) => teacher._id) },
+            date: { $gte: yearStartDate, $lt: monthStartDate },
+            status: { $in: [ATTENDANCE_STATUS.LATE, ATTENDANCE_STATUS.LEAVE] },
+            isIgnored: { $ne: true }
+        }).select('teacherId quotaDeduction deductionWeight').lean(),
+        LoanAdvance.find({
+            teacherId: { $in: teachers.map((teacher) => teacher._id) },
+            status: 'Active',
+            remainingBalance: { $gt: 0 }
+        }).sort({ createdAt: 1 }).lean()
+    ]);
+    const loanByTeacher = new Map();
+    for (const loan of activeLoans) {
+        const key = String(loan.teacherId);
+        if (!loanByTeacher.has(key)) loanByTeacher.set(key, loan);
+    }
+
     const generatedList = [];
 
     for (const teacher of teachers) {
@@ -668,7 +694,11 @@ const generateMonthlyPayroll = asyncHandler(async (req, res) => {
             extraDeduction: teacherId ? extraDeduction : 0,
             adjustmentNote: teacherId ? adjustmentNote : null,
             generatedBy: req.user._id,
-            persist: false
+            persist: false,
+            settingsContext: settings,
+            attendanceLogsContext: attendanceLogs,
+            previousAttendanceLogsContext: previousAttendanceLogs,
+            loanContext: loanByTeacher
         });
 
         generatedList.push({
