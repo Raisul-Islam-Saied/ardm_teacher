@@ -80,10 +80,21 @@ const Index = () => {
 
   useEffect(() => {
     if (!isQuickMenuOpen) return undefined;
+    const scrollTop = window.scrollY;
     const previousOverflow = document.body.style.overflow;
+    const previousPosition = document.body.style.position;
+    const previousTop = document.body.style.top;
+    const previousWidth = document.body.style.width;
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollTop}px`;
+    document.body.style.width = '100%';
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
+      document.body.style.position = previousPosition;
+      document.body.style.top = previousTop;
+      document.body.style.width = previousWidth;
+      window.scrollTo(0, scrollTop);
     };
   }, [isQuickMenuOpen]);
 
@@ -1134,8 +1145,12 @@ const Index = () => {
             className="lg:hidden fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-40 transition-opacity"
           />
           <div
-            className="lg:hidden fixed bottom-24 right-4 z-50 w-[min(16rem,calc(100vw-2rem))] max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain ardm-no-scrollbar touch-pan-y rounded-3xl bg-[#060D1F]/95 backdrop-blur-xl border border-[#D4A843]/35 p-3 shadow-[0_20px_50px_rgba(6,13,31,0.55)] text-white"
-            style={{ WebkitOverflowScrolling: 'touch' }}
+            className="lg:hidden ardm-mobile-quick-menu fixed bottom-24 right-4 z-50 w-[min(16rem,calc(100vw-2rem))] max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain ardm-no-scrollbar rounded-3xl bg-[#060D1F]/95 backdrop-blur-xl border border-[#D4A843]/35 p-3 shadow-[0_20px_50px_rgba(6,13,31,0.55)] text-white"
+            style={{
+              WebkitOverflowScrolling: 'touch',
+              touchAction: 'pan-y',
+              willChange: 'transform, opacity'
+            }}
           >
             <div className="sticky top-[-12px] z-10 flex items-center justify-between -mx-1 px-3 py-2 mb-2 border-b border-white/10 bg-[#060D1F]/95 backdrop-blur-md">
               <span className="text-[10px] font-black uppercase tracking-widest text-[#D4A843]">
